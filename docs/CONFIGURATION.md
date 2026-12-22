@@ -73,6 +73,15 @@ Muelle is closed. The file only needs the values you want to change. All default
 | `partialSuffix` | Suffix of unfinished files |
 | `preserveTimes` | Keep the modification date |
 
+### `editing`
+
+| Setting | Meaning |
+| --- | --- |
+| `editor` | Program that opens remote files. It has to be a graphical one |
+| `systemEditors` | What to try, in order, when `editor` is empty |
+| `watchIntervalMs` | Time between checks for saved changes |
+| `maxFileBytes` | Largest file that can be opened |
+
 ### `agent`
 
 | Setting | Meaning |
@@ -81,6 +90,21 @@ Muelle is closed. The file only needs the values you want to change. All default
 | `approvalTimeoutSecs` | Time you have to answer. Silence is a no |
 | `commandTimeoutSecs`, `maxCommandTimeoutSecs` | Time a command may run, by default and at most |
 | `maxOutputBytes` | Output returned to the agent, for each stream |
+
+## Editing remote files
+
+Choose **Edit** in the menu of a file, or press F4. A copy opens in the editor, and Muelle
+uploads it each time you save.
+
+- If the file also changed on the server, Muelle asks before replacing it.
+- Without a connection, the change waits until you connect again.
+- Copies are deleted when Muelle closes, except the ones with changes that were not
+  uploaded. Those stay in a folder that starts with `muelle-`, in the temporary folder of the
+  system. So do all of them if Muelle is closed by force.
+
+## Movement
+
+Muelle follows the system: if you turn off animations there, it stops using them.
 
 ## Following the folder of the terminal
 

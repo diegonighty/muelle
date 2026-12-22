@@ -26,6 +26,13 @@ folder, or that mean something special to Windows, are rejected. Links inside fo
 skipped when copying and never followed when deleting. Deleting on this computer uses the
 recycle bin. Deleting on a server is permanent.
 
+**Editing.** Remote files always open in a text editor, and never in the program associated
+with them, which could run them. Choosing another program in the settings is up to you. The
+copies are in a folder that only your user can read.
+
+**Dragging out.** The names in dragged folders go through the same checks as in a download.
+Programs that receive files can read only those that were dropped on them.
+
 **Interface.** It has a strict content security policy, loads nothing from the network and
 can only call the commands of the application.
 

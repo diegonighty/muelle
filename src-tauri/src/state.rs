@@ -18,7 +18,7 @@ use muelle_core::{
 use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 
-use crate::agent::broker::Broker;
+use crate::{agent::broker::Broker, editing::Edits};
 
 /// Overrides the configuration directory, for portable setups and tests.
 const CONFIG_DIRECTORY_VARIABLE: &str = "MUELLE_CONFIG_DIR";
@@ -48,6 +48,7 @@ pub struct AppState {
     pub secrets: SecretStore,
     pub transfers: TransferQueue,
     pub agents: Broker,
+    pub editing: Edits,
     settings_store: SettingsStore,
     settings: Mutex<Settings>,
     sessions: Mutex<HashMap<Uuid, Arc<Connected>>>,
@@ -69,6 +70,7 @@ impl AppState {
             secrets: SecretStore::new(&app.config().identifier),
             transfers,
             agents: Broker::new(directory),
+            editing: Edits::default(),
             settings_store,
             settings: Mutex::new(settings),
             sessions: Mutex::default(),

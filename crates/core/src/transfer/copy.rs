@@ -18,37 +18,9 @@ use russh_sftp::{
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt};
 
 use super::{Direction, lock, plan::PlannedFile};
-use crate::{Error, Result, remote::RemoteFs, settings::Transfers};
+use crate::{Error, Result, fingerprint::Fingerprint, remote::RemoteFs, settings::Transfers};
 
 const ACCESS_BITS: u32 = 0o7777;
-
-/// Identifies the version of the source a partial copy was made from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Fingerprint {
-    size: u64,
-    modified: Option<u32>,
-}
-
-impl Fingerprint {
-    fn of_local(metadata: &std::fs::Metadata) -> Self {
-        let modified = metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .and_then(|age| u32::try_from(age.as_secs()).ok());
-        Self {
-            size: metadata.len(),
-            modified,
-        }
-    }
-
-    fn of_remote(metadata: &Metadata) -> Self {
-        Self {
-            size: metadata.len(),
-            modified: metadata.mtime,
-        }
-    }
-}
 
 pub(super) struct Copier<'a> {
     pub(super) remote: &'a RemoteFs,

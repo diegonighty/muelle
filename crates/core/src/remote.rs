@@ -66,7 +66,7 @@ impl RemoteFs {
             .await;
         entry::sort(&mut entries);
         Ok(Listing {
-            parent: parent(&directory),
+            parent: paths::remote_parent(&directory),
             entries,
             free_bytes: volume
                 .ok()
@@ -206,26 +206,5 @@ impl RemoteFs {
             Err(Sftp::Status(status)) if status.status_code == StatusCode::NoSuchFile => Ok(None),
             Err(error) => Err(Error::from_sftp(error, path)),
         }
-    }
-}
-
-fn parent(path: &str) -> Option<String> {
-    let trimmed = path.trim_end_matches('/');
-    let (parent, _) = trimmed.rsplit_once('/')?;
-    Some(if parent.is_empty() { "/" } else { parent }.to_owned())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parent_should_stop_at_the_root() {
-        assert_eq!(parent("/"), None);
-    }
-
-    #[test]
-    fn parent_of_a_top_level_directory_should_be_the_root() {
-        assert_eq!(parent("/var"), Some("/".to_owned()));
     }
 }

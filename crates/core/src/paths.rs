@@ -25,6 +25,14 @@ pub fn remote_name(path: &str) -> Option<&str> {
         .filter(|name| !name.is_empty())
 }
 
+/// Returns the directory that contains a remote path. The root has none.
+#[must_use]
+pub fn remote_parent(path: &str) -> Option<String> {
+    let trimmed = path.trim_end_matches(REMOTE_SEPARATOR);
+    let (parent, _) = trimmed.rsplit_once(REMOTE_SEPARATOR)?;
+    Some(if parent.is_empty() { "/" } else { parent }.to_owned())
+}
+
 /// Checks that a name is a single component on the server.
 pub fn check_remote_name(name: &str) -> Result<()> {
     let invalid =
@@ -94,6 +102,16 @@ pub fn expand_home(path: &str) -> PathBuf {
 mod tests {
     #![expect(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn remote_parent_should_stop_at_the_root() {
+        assert_eq!(remote_parent("/"), None);
+    }
+
+    #[test]
+    fn remote_parent_of_a_top_level_directory_should_be_the_root() {
+        assert_eq!(remote_parent("/var"), Some("/".to_owned()));
+    }
 
     #[test]
     fn join_remote_should_not_duplicate_the_separator() {

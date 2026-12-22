@@ -2,6 +2,9 @@
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --radius: 6px;
+  /* Fast at first and soft at the end, without bouncing. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --quick: 120ms;
 }
 
 * {
@@ -55,6 +58,15 @@ button {
   background: none;
   white-space: nowrap;
   cursor: default;
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    opacity var(--quick),
+    transform 200ms var(--ease);
+}
+
+button:where(:active:not(:disabled)) {
+  transform: scale(0.96);
 }
 
 button:where(:hover:not(:disabled)) {
@@ -126,6 +138,7 @@ button:disabled {
 }
 
 .segmented {
+  position: relative;
   display: flex;
   width: max-content;
   padding: 2px;
@@ -134,13 +147,39 @@ button:disabled {
   background: var(--field);
 }
 
+.segmented::before {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: var(--pill-width);
+  border-radius: var(--radius);
+  background: var(--raised);
+  transform: translateX(var(--pill-x));
+}
+
+.segmented.pill::before {
+  content: "";
+}
+
+.segmented.moving::before {
+  transition:
+    transform 260ms var(--ease),
+    width 260ms var(--ease);
+}
+
 .segmented button {
+  position: relative;
   padding: 4px 10px;
   color: var(--muted);
 }
 
+.segmented button:where(:hover:not(:disabled)) {
+  background: none;
+  color: var(--text);
+}
+
 .segmented button[aria-pressed="true"] {
-  background: var(--raised);
   color: var(--text);
 }
 
@@ -159,8 +198,62 @@ button:disabled {
   white-space: nowrap;
 }
 
+/* A page of the window that comes into view. */
+.enter {
+  animation: enter 220ms var(--ease);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* Panes slide to their new place when the window is rearranged. Their contents
+   are never stretched: text would look blurred on the way. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  overflow: clip;
+  animation-duration: 280ms;
+  animation-timing-function: var(--ease);
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: 0 0;
+  animation-duration: 180ms;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
     transition: none !important;
     animation: none !important;
   }

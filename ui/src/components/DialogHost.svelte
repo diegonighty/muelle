@@ -2,10 +2,17 @@
   import { type Answer, dialogs } from "../lib/dialogs.svelte";
   import { revealHidden } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
+  import { linger } from "../lib/motion";
   import type { HostKey } from "../lib/api";
   import Icon from "./Icon.svelte";
 
+  /** Longer than the exit in the styles below. */
+  const EXIT_MS = 160;
+  /** A question of an agent may appear under the pointer, in the middle of a click. */
+  const ARM_MS = 400;
+
   let element = $state<HTMLDialogElement>();
+  let armed = $state(true);
   let text = $state("");
   let remember = $state(false);
   const pending = $derived(dialogs.current);
@@ -16,6 +23,10 @@
     text = pending.dialog.kind === "prompt" ? pending.dialog.value : "";
     remember = false;
     element?.showModal();
+    armed = pending.dialog.kind !== "agent";
+    if (armed) return;
+    const timer = setTimeout(() => (armed = true), ARM_MS);
+    return () => clearTimeout(timer);
   });
 
   function finish(answer: Answer | null) {
@@ -54,6 +65,8 @@
     <dialog
       bind:this={element}
       aria-labelledby="dialog-title"
+      out:linger={{ duration: EXIT_MS }}
+      onoutrostart={(event) => event.currentTarget.close()}
       oncancel={(event) => {
         event.preventDefault();
         finish(null);
@@ -119,7 +132,7 @@
           </label>
         {/if}
 
-        <div class="actions">
+        <div class={["actions", { armed }]}>
           <button type="button" class="button" onclick={() => finish(null)}>
             {dialog.kind === "agent"
               ? t("agent.deny")
@@ -158,10 +171,42 @@
     background: var(--field);
     color: var(--text);
     box-shadow: var(--shadow);
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity 140ms,
+      transform 220ms var(--ease),
+      display 140ms allow-discrete,
+      overlay 140ms allow-discrete;
+  }
+
+  dialog[open] {
+    opacity: 1;
+    transform: none;
   }
 
   dialog::backdrop {
     background: #000000a6;
+    opacity: 0;
+    transition:
+      opacity 140ms,
+      display 140ms allow-discrete,
+      overlay 140ms allow-discrete;
+  }
+
+  dialog[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
   }
 
   form {
@@ -229,5 +274,9 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 6px;
+  }
+
+  .actions:not(.armed) {
+    pointer-events: none;
   }
 </style>

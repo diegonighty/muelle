@@ -3,6 +3,7 @@ import {
   type AgentQuestion,
   type AppError,
   type Direction,
+  type EditNotice,
   type Listing,
   type Place,
   type Profile,
@@ -21,6 +22,8 @@ export type Side = "local" | "remote";
 /** Wait for bursts of finished files before listing a folder again. */
 const REFRESH_DELAY_MS = 200;
 const SAVE_DELAY_MS = 400;
+/** How long files that just arrived stand out. */
+const FRESH_MS = 1200;
 
 /** One side of the file manager. */
 export class Pane {
@@ -29,7 +32,11 @@ export class Pane {
   error = $state.raw<AppError | null>(null);
   selection = $state.raw<Selection>(emptySelection());
 
+  /** Names that were not in this folder a moment ago. */
+  fresh = $state.raw<ReadonlySet<string>>(new Set());
+
   #request = 0;
+  #freshTimer: ReturnType<typeof setTimeout> | undefined;
   #refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -53,6 +60,7 @@ export class Pane {
       // A newer request makes this answer obsolete.
       if (request !== this.#request) return;
       const sameFolder = listing.path === this.listing?.path;
+      this.#highlight(sameFolder ? this.listing : null, listing);
       this.listing = listing;
       this.error = null;
       this.selection = sameFolder ? this.#surviving(listing) : emptySelection();
@@ -68,6 +76,14 @@ export class Pane {
   refreshSoon() {
     clearTimeout(this.#refreshTimer);
     this.#refreshTimer = setTimeout(this.refresh, REFRESH_DELAY_MS);
+  }
+
+  #highlight(before: Listing | null, after: Listing) {
+    clearTimeout(this.#freshTimer);
+    const known = new Set(before?.entries.map((entry) => entry.name));
+    const names = before ? after.entries.filter((entry) => !known.has(entry.name)) : [];
+    this.fresh = new Set(names.map((entry) => entry.name));
+    this.#freshTimer = setTimeout(() => (this.fresh = new Set()), FRESH_MS);
   }
 
   #surviving(listing: Listing): Selection {
@@ -216,6 +232,7 @@ class App {
   version = $state("");
   executable = $state("");
   agentLog = $state("");
+  dragOut = $state(false);
   tabs = $state.raw<Tab[]>([]);
   activeId = $state<string | null>(null);
   transfers = new SvelteMap<string, Transfer>();
@@ -233,10 +250,28 @@ class App {
     this.version = data.version;
     this.executable = data.executable;
     this.agentLog = data.agentLog;
+    this.dragOut = data.dragOut;
     setLanguage(data.settings.general.language);
     await api.onAgentRequest((question) => void this.#decide(question));
     await api.onAgentRequestEnded((id) => dialogs.withdraw(id));
+    await api.onDragOutFailed(reportError);
+    await api.onEditNotice((notice) => void this.#explain(notice));
     await api.onTransfer((transfer) => this.#track(transfer));
+  }
+
+  async #explain({ id, kind, name, server }: EditNotice) {
+    if (kind === "waiting") {
+      const title = t("edit.waiting.title", { name });
+      return void dialogs.ask({ kind: "message", title, body: t("edit.waiting.body", { server }) });
+    }
+    const answer = await dialogs.ask({
+      kind: "confirm",
+      title: t("edit.conflict.title", { name }),
+      body: t("edit.conflict.body", { server }),
+      confirm: t("edit.conflict.replace"),
+      danger: true,
+    });
+    api.answerEdit(id, answer !== null).catch(reportError);
   }
 
   async #decide(question: AgentQuestion) {

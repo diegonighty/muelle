@@ -18,3 +18,11 @@ export function parseWorkingDirectory(report: string): string | null {
     return null;
   }
 }
+
+/** Whether `to` is inside `from` (1), contains it (-1) or is elsewhere (0). */
+export function folderDepth(from: string, to: string): number {
+  const inside = (parent: string, child: string) =>
+    child !== parent && child.startsWith(/[\\/]$/.test(parent) ? parent : parent + (child.includes("\\") ? "\\" : "/"));
+  if (inside(from, to)) return 1;
+  return inside(to, from) ? -1 : 0;
+}

@@ -3,7 +3,7 @@
   import { app } from "../lib/state.svelte";
 </script>
 
-<section>
+<section class="enter">
   <h1>{t("welcome.title")}</h1>
   <p class="muted">{t("welcome.body")}</p>
   <button class="button primary" onclick={() => app.openForm(null)}>{t("tabs.new")}</button>

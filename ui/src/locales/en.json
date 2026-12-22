@@ -198,5 +198,16 @@
   "form.agentAccess.disabled": "It has no effect until AI agents are turned on in the settings.",
   "form.agentCommands": "Commands that never ask",
   "form.agentCommands.remove": "Ask again about {command}",
-  "agent.always": "Always allow this command"
+  "agent.always": "Always allow this command",
+  "files.edit": "Edit",
+  "settings.editor": "Editor for remote files",
+  "settings.editor.system": "Text editor of the system",
+  "settings.editor.hint": "Each time you save, the file is uploaded.",
+  "edit.conflict.title": "{name} also changed on the server",
+  "edit.conflict.body": "Someone changed it on {server} after you opened it. Uploading your version overwrites those changes.",
+  "edit.conflict.replace": "Upload mine",
+  "edit.waiting.title": "{name} is not uploaded yet",
+  "edit.waiting.body": "There is no connection with {server}. Your changes will be uploaded when you connect again.",
+  "error.tooLarge": "This file is too large to edit: {message}. Download it instead.",
+  "error.noEditor": "No text editor was found. Choose one in the settings."
 }

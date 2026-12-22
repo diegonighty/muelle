@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import en from "../locales/en.json";
 import { formatBytes, formatDuration, formatMode, revealHidden } from "./format";
-import { baseName, joinPath, parseWorkingDirectory } from "./paths";
+import { baseName, folderDepth, joinPath, parseWorkingDirectory } from "./paths";
 import { emptySelection, select } from "./selection";
 
 const catalogs = import.meta.glob<Record<string, string>>("../locales/*.json", {
@@ -44,6 +44,11 @@ describe("paths", () => {
   it("joins with the separator in use", () => {
     expect(joinPath("C:\\", "x")).toBe("C:\\x");
     expect(joinPath("/var", "x")).toBe("/var/x");
+  });
+  it("knows whether a folder is deeper than another", () => {
+    expect(folderDepth("/", "/var")).toBe(1);
+    expect(folderDepth("C:\\a\\b", "C:\\a")).toBe(-1);
+    expect(folderDepth("/var", "/var2")).toBe(0);
   });
   it("finds the last component", () => {
     expect(baseName("C:\\a\\b\\")).toBe("b");

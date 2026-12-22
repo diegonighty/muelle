@@ -5,6 +5,7 @@
   import { revealHidden } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { type FormTab, app } from "../lib/state.svelte";
+  import { slidingPill } from "../lib/motion";
   import Icon from "./Icon.svelte";
 
   let { tab }: { tab: FormTab } = $props();
@@ -89,7 +90,7 @@
   }
 </script>
 
-<div class="scroll">
+<div class="scroll enter">
   <form onsubmit={submit}>
     <h1>{t(original ? "form.editTitle" : "form.newTitle")}</h1>
 
@@ -126,7 +127,7 @@
 
     <fieldset>
       <legend>{t("form.auth")}</legend>
-      <div class="segmented">
+      <div class="segmented" {@attach slidingPill}>
         {#each methods as method (method)}
           <button
             type="button"
@@ -182,7 +183,7 @@
 
     <fieldset>
       <legend>{t("form.agentAccess")}</legend>
-      <div class="segmented">
+      <div class="segmented" {@attach slidingPill}>
         {#each accesses as access (access)}
           <button
             type="button"

@@ -5,7 +5,7 @@
 //! file behind.
 
 mod copy;
-mod plan;
+pub(crate) mod plan;
 
 use std::{
     collections::HashMap,
@@ -22,8 +22,8 @@ use tokio::sync::{Notify, Semaphore};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use self::{copy::Fingerprint, plan::Plan};
-use crate::{Error, Result, remote::RemoteFs, settings::Transfers};
+use self::plan::Plan;
+use crate::{Error, Result, fingerprint::Fingerprint, remote::RemoteFs, settings::Transfers};
 
 /// Weight of the newest sample in the displayed speed.
 const SPEED_SMOOTHING: f64 = 0.3;

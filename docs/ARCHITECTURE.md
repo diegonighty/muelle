@@ -1,9 +1,10 @@
 # Architecture
 
 ```text
-ui/            Interface: Svelte, TypeScript and xterm.js
-src-tauri/     Desktop shell: windows, commands and the agent server
-crates/core/   Engine: SSH, SFTP, transfers and settings
+ui/              Interface: Svelte, TypeScript and xterm.js
+src-tauri/       Desktop shell: windows, commands and the agent server
+crates/core/     Engine: SSH, SFTP, transfers and settings
+crates/dragout/  Dragging files out of the window. The only crate with unsafe code
 ```
 
 The engine knows nothing about windows. The interface has no access to the disk or the
@@ -33,6 +34,29 @@ A transfer first makes a plan: the list of folders and files. Each file is writt
 temporary name and renamed when it is complete. If a transfer is paused or fails, it
 continues where it was, as long as the source has not changed. Many requests are sent
 without waiting for their answers, which is what makes SFTP fast on distant servers.
+
+## Dragging out
+
+Inside the window, the interface draws the drag. When the pointer leaves, or another window
+is in front, the system takes over, and it hands the drag back if the pointer returns.
+
+Remote files are offered to Windows as descriptors and streams. The program that receives
+them reads the streams, in the background, and each read becomes SFTP requests. The object
+behind them lives in the multithreaded apartment of COM, and the drag has a thread of its
+own, so a slow network never stops the window.
+
+## Editing
+
+A remote file is downloaded to a private folder and checked for changes until Muelle closes.
+A change counts once the file looks the same twice in a row, because editors may write in
+several steps. Uploads go through the transfer queue, after comparing the size and date of
+the file on the server with the ones it had.
+
+## Movement
+
+Only transforms and opacity are animated, in `ui/src/lib/motion.ts` and `app.css`.
+Rearranging the panes uses view transitions: the terminal changes its size once, and the
+browser slides a picture of it.
 
 ## Agents
 

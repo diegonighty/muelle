@@ -198,5 +198,16 @@
   "form.agentAccess.disabled": "No tiene efecto hasta que actives los agentes de IA en los ajustes.",
   "form.agentCommands": "Comandos que nunca preguntan",
   "form.agentCommands.remove": "Volver a preguntar por {command}",
-  "agent.always": "Permitir siempre este comando"
+  "agent.always": "Permitir siempre este comando",
+  "files.edit": "Editar",
+  "settings.editor": "Editor para archivos remotos",
+  "settings.editor.system": "Editor de texto del sistema",
+  "settings.editor.hint": "Cada vez que guardes, el archivo se sube.",
+  "edit.conflict.title": "{name} también cambió en el servidor",
+  "edit.conflict.body": "Alguien lo cambió en {server} después de que lo abrieras. Subir tu versión sobrescribe esos cambios.",
+  "edit.conflict.replace": "Subir la mía",
+  "edit.waiting.title": "{name} todavía no se ha subido",
+  "edit.waiting.body": "No hay conexión con {server}. Tus cambios se subirán cuando te conectes de nuevo.",
+  "error.tooLarge": "Este archivo es demasiado grande para editarlo: {message}. Descárgalo.",
+  "error.noEditor": "No se encontró un editor de texto. Elige uno en los ajustes."
 }

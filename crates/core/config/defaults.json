@@ -39,6 +39,16 @@
     "partialSuffix": ".muelle-part",
     "preserveTimes": true
   },
+  "editing": {
+    "editor": null,
+    "systemEditors": {
+      "windows": [["notepad.exe"]],
+      "macos": [["open", "-t"]],
+      "linux": [["gnome-text-editor"], ["kate"], ["gedit"], ["mousepad"], ["xed"], ["pluma"]]
+    },
+    "watchIntervalMs": 700,
+    "maxFileBytes": 104857600
+  },
   "agent": {
     "enabled": false,
     "approvalTimeoutSecs": 300,

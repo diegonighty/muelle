@@ -44,5 +44,6 @@ variables it needs are described in the file.
 - Nothing configurable is written in the code: defaults go in
   `crates/core/config/defaults.json` and texts in `ui/src/locales`.
 - Every text needs a translation in each language. A test checks it.
+- Movement uses only transforms and opacity, and stops when the system asks for less.
 - Comments explain why, not what.
 - A change in behavior comes with a test.

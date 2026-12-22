@@ -80,6 +80,8 @@
     border-radius: 8px;
     background: var(--field);
     box-shadow: var(--shadow);
+    transform-origin: 0 0;
+    animation: pop 140ms var(--ease);
   }
 
   button {

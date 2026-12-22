@@ -49,7 +49,7 @@
   }
 </script>
 
-<section hidden={!visible}>
+<section class="enter" hidden={!visible}>
   {#if tab.status !== "ready"}
     <div class={["notice", { problem: tab.status !== "connecting" }]} role="status">
       {#if tab.status === "connecting"}
@@ -157,6 +157,19 @@
     min-height: 0;
   }
 
+  /* Names for the movement of the panes. Hidden sessions do not take part. */
+  .area > .terminal {
+    view-transition-name: terminal;
+  }
+
+  .area > .files {
+    view-transition-name: files;
+  }
+
+  .area > .divider {
+    view-transition-name: divider;
+  }
+
   .area.both.stacked {
     grid-template-rows: var(--tracks);
   }
@@ -196,6 +209,9 @@
     height: 2px;
     border-radius: 2px;
     background: var(--line-strong);
+    transition:
+      background-color var(--quick),
+      transform 200ms var(--ease);
     content: "";
   }
 
@@ -206,6 +222,7 @@
 
   .divider:hover::after,
   .divider:active::after {
+    transform: scale(1.35);
     background: var(--remote);
   }
 

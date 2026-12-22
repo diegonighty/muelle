@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { open } from "@tauri-apps/plugin-dialog";
   import { api } from "../lib/api";
   import { reportError } from "../lib/dialogs.svelte";
   import { languageName, languages, t } from "../lib/i18n.svelte";
@@ -13,6 +14,18 @@
 
   const quoted = $derived(app.executable.includes(" ") ? `"${app.executable}"` : app.executable);
   const setup = $derived(`claude mcp add --scope user muelle -- ${quoted} mcp`);
+
+  async function chooseEditor() {
+    try {
+      const program = await open({ multiple: false, directory: false });
+      if (program) {
+        draft.editing.editor = program;
+        saved = false;
+      }
+    } catch (error) {
+      reportError(error);
+    }
+  }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -31,7 +44,7 @@
   }
 </script>
 
-<div class="scroll">
+<div class="scroll enter">
   <form onsubmit={submit} oninput={() => (saved = false)}>
     <h1>{t("settings.title")}</h1>
 
@@ -91,6 +104,22 @@
     <label>
       {t("settings.knownHosts")}
       <input class="input mono" bind:value={draft.connection.knownHostsPath} required />
+    </label>
+
+    <label>
+      {t("settings.editor")}
+      <span class="with-button">
+        <input
+          class="input mono"
+          placeholder={t("settings.editor.system")}
+          bind:value={
+            () => draft.editing.editor ?? "", (value) => (draft.editing.editor = value.trim() || null)
+          }
+          spellcheck="false"
+        />
+        <button type="button" class="button" onclick={chooseEditor}>{t("form.browse")}</button>
+      </span>
+      <small class="muted">{t("settings.editor.hint")}</small>
     </label>
 
     <label class="check">

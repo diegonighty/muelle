@@ -19,6 +19,8 @@ pub struct Bootstrap {
     /// Program that agents start, followed by the argument `mcp`.
     executable: PathBuf,
     agent_log: PathBuf,
+    /// Whether files can be dragged to other programs.
+    drag_out: bool,
 }
 
 #[tauri::command(async)]
@@ -30,6 +32,7 @@ pub fn bootstrap(state: State<'_, AppState>) -> Result<Bootstrap> {
         version: env!("CARGO_PKG_VERSION"),
         executable: std::env::current_exe().map_err(|error| Error::Io(error.to_string()))?,
         agent_log: state.agents.audit_path(),
+        drag_out: muelle_dragout::SUPPORTED,
     })
 }
 

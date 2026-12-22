@@ -83,6 +83,12 @@ pub enum Error {
     /// The operating system credential store failed.
     #[error("credential store error: {0}")]
     SecretStore(String),
+    /// A file is larger than what the settings allow to edit.
+    #[error("too large to edit: {0}")]
+    TooLarge(String),
+    /// None of the known text editors is installed.
+    #[error("no text editor was found")]
+    NoEditor,
     /// The operation was cancelled.
     #[error("cancelled")]
     Cancelled,
@@ -113,6 +119,8 @@ impl Error {
             Self::InvalidName(_) => "invalidName",
             Self::InvalidInput(_) => "invalidInput",
             Self::SecretStore(_) => "secretStore",
+            Self::TooLarge(_) => "tooLarge",
+            Self::NoEditor => "noEditor",
             Self::Cancelled => "cancelled",
         }
     }

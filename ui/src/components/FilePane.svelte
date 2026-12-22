@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { type Entry, api } from "../lib/api";
+  import { type Entry, api, asError } from "../lib/api";
   import { dialogs, reportError } from "../lib/dialogs.svelte";
   import { beginDrag, drag } from "../lib/drag.svelte";
   import { describe } from "../lib/errors";
   import { formatBytes, formatDate, formatMode } from "../lib/format";
   import { language, t, tn } from "../lib/i18n.svelte";
-  import { joinPath } from "../lib/paths";
+  import { pop, slideFolder } from "../lib/motion";
+  import { folderDepth, joinPath } from "../lib/paths";
   import { emptySelection, select } from "../lib/selection";
   import { type SessionTab, type Side, app, selectedSources, transfer } from "../lib/state.svelte";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
@@ -25,6 +26,7 @@
   const direction = $derived(side === "local" ? "upload" : "download");
 
   let list = $state<HTMLElement>();
+  let rows = $state<HTMLElement>();
   let scrollTop = $state(0);
   let height = $state(0);
   let sort = $state<{ column: Column; descending: boolean }>({ column: "name", descending: false });
@@ -50,12 +52,17 @@
   const names = $derived(entries.map((entry) => entry.name));
   const first = $derived(Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN));
   const last = $derived(Math.ceil((scrollTop + height) / ROW_HEIGHT) + OVERSCAN);
+  const isDragged = $derived(drag.current?.from === side && !drag.current.external);
   const dropping = $derived(drag.current?.over === side ? drag.current : null);
 
-  // A different folder starts at its top.
+  // A different folder starts at its top, and slides in from its side.
+  let previous: string | undefined;
   $effect(() => {
-    void pane.listing?.path;
-    if (list) list.scrollTop = 0;
+    const path = pane.listing?.path;
+    if (!list || path === undefined || path === previous) return;
+    list.scrollTop = 0;
+    if (previous !== undefined && rows) slideFolder(rows, folderDepth(previous, path));
+    previous = path;
   });
 
   $effect(() => {
@@ -76,6 +83,16 @@
       void pane.load(path);
     } else if (entry.kind === "file") {
       void transfer(tab, direction, [{ path, name: entry.name }]);
+    }
+  }
+
+  async function edit(entry: Entry) {
+    if (!tab.session || !pane.listing) return;
+    try {
+      await api.editFile(tab.session, joinPath(pane.listing.path, entry.name));
+    } catch (error) {
+      // Cancelling the download in the queue is not a problem to report.
+      if (asError(error).code !== "cancelled") reportError(error);
     }
   }
 
@@ -114,6 +131,9 @@
     const items: MenuItem[] = [];
     if (only?.kind === "directory") {
       items.push({ label: t("files.open"), run: () => activate(only) });
+    }
+    if (side === "remote" && only?.kind === "file") {
+      items.push({ label: t("files.edit"), run: () => void edit(only) });
     }
     if (chosen.length > 0) {
       items.push({
@@ -213,6 +233,7 @@
       Backspace: goUp,
       Delete: () => void remove(),
       F2: () => cursor && void rename(cursor.name),
+      F4: () => cursor?.kind === "file" && side === "remote" && void edit(cursor),
       F5: () => void pane.refresh(),
       Escape: () => (pane.selection = emptySelection()),
     };
@@ -328,7 +349,7 @@
     {:else if entries.length === 0}
       <p class="message muted">{t("files.empty")}</p>
     {:else}
-      <div style:height="{entries.length * ROW_HEIGHT}px">
+      <div bind:this={rows} style:height="{entries.length * ROW_HEIGHT}px">
         <div style:transform="translateY({first * ROW_HEIGHT}px)">
           {#each entries.slice(first, last) as entry (entry.name)}
             <!-- The list handles the keyboard for all of its options. -->
@@ -340,6 +361,8 @@
                   selected: pane.selection.names.has(entry.name),
                   cursor: pane.selection.cursor === entry.name,
                   faint: entry.hidden,
+                  fresh: pane.fresh.has(entry.name),
+                  dragged: isDragged && pane.selection.names.has(entry.name),
                 },
               ]}
               role="option"
@@ -379,7 +402,7 @@
   </footer>
 
   {#if dropping}
-    <div class="drop" aria-hidden="true">
+    <div class="drop" aria-hidden="true" transition:pop={{ duration: 140 }}>
       <Icon name={side === "remote" ? "up" : "down"} />
       <strong>
         {tn(side === "remote" ? "drop.upload" : "drop.download", dropping.sources.length)}
@@ -501,7 +524,7 @@
 
   .list {
     flex: 1;
-    overflow-y: auto;
+    overflow: hidden auto;
     scrollbar-gutter: stable;
   }
 
@@ -527,6 +550,26 @@
 
   .entry:hover {
     background: var(--hover);
+  }
+
+  .entry {
+    transition: opacity 160ms;
+  }
+
+  .entry.dragged {
+    opacity: 0.45;
+  }
+
+  /* Fades out over the row, so it works for selected ones too. */
+  .entry.fresh {
+    animation: arrive 1200ms ease-out;
+  }
+
+  @keyframes arrive {
+    from {
+      box-shadow: inset 3px 0 var(--accent);
+      background: var(--tint);
+    }
   }
 
   .entry.selected {
@@ -575,9 +618,16 @@
   }
 
   .drop :global(svg) {
+    animation: nudge 900ms ease-in-out infinite alternate;
     width: 28px;
     height: 28px;
     color: var(--accent);
+  }
+
+  @keyframes nudge {
+    to {
+      transform: translateY(-5px);
+    }
   }
 
   .drop strong {

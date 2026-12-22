@@ -14,6 +14,9 @@ has used the window much yet.
   the shell above or next to them. Resize them, or show only one.
 - **Easy transfers.** Drag files between the panes or from the file explorer, double-click
   them, or use the arrow buttons. Whole folders work too.
+- **Drag files out.** On Windows, drop files and folders of the server straight into the file
+  explorer. They are copied from there, without a temporary download.
+- **Edit in place.** Open a remote file in your own editor. Each time you save, it is uploaded.
 - **A transfer queue you can trust.** Pause, resume, retry and cancel. Files get their
   final name only once they are complete.
 - **Follows your shell.** The remote pane can go wherever you `cd`, if your shell reports
@@ -53,8 +56,7 @@ The installer is written to `target/release/bundle`.
 
 - Servers that ask for a one-time code besides the password
 - Jump hosts and port forwarding
-- Dragging files out to the file explorer
-- Editing a remote file in a local editor
+- Dragging files out of the window on macOS and Linux
 
 ## Documentation
 

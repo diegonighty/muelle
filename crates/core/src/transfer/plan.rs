@@ -3,22 +3,23 @@
 use std::path::{Path, PathBuf};
 
 use super::{Direction, Request};
-use crate::{Error, Result, paths, remote::RemoteFs};
+use crate::{Error, Result, fingerprint::Fingerprint, paths, remote::RemoteFs};
 
 /// Everything a transfer has to do.
 #[derive(Debug, Default)]
-pub(super) struct Plan {
+pub(crate) struct Plan {
     /// Destination directories, parents first.
-    pub(super) directories: Vec<String>,
-    pub(super) files: Vec<PlannedFile>,
+    pub(crate) directories: Vec<String>,
+    pub(crate) files: Vec<PlannedFile>,
     pub(super) bytes: u64,
     pub(super) skipped: usize,
 }
 
 #[derive(Debug)]
-pub(super) struct PlannedFile {
-    pub(super) source: String,
-    pub(super) target: String,
+pub(crate) struct PlannedFile {
+    pub(crate) source: String,
+    pub(crate) target: String,
+    pub(crate) version: Fingerprint,
 }
 
 /// Name of the item being copied.
@@ -55,7 +56,11 @@ fn plan_upload(source: PathBuf, target: String) -> Result<Plan> {
         .metadata()
         .map_err(|error| Error::from_io(&error, &source))?;
     if !metadata.is_dir() {
-        plan.add_file(source.display().to_string(), target, metadata.len());
+        plan.add_file(
+            source.display().to_string(),
+            target,
+            Fingerprint::of_local(&metadata),
+        );
         return Ok(plan);
     }
     let mut pending = vec![(source, target)];
@@ -73,7 +78,11 @@ fn plan_upload(source: PathBuf, target: String) -> Result<Plan> {
             let is_link = item.file_type().map_err(failed)?.is_symlink();
             match path.metadata() {
                 Ok(metadata) if metadata.is_file() => {
-                    plan.add_file(path.display().to_string(), target, metadata.len());
+                    plan.add_file(
+                        path.display().to_string(),
+                        target,
+                        Fingerprint::of_local(&metadata),
+                    );
                 }
                 // Following links to directories could loop forever.
                 Ok(metadata) if metadata.is_dir() && !is_link => pending.push((path, target)),
@@ -87,7 +96,11 @@ fn plan_upload(source: PathBuf, target: String) -> Result<Plan> {
     Ok(plan)
 }
 
-async fn plan_download(remote: &RemoteFs, source: String, target: PathBuf) -> Result<Plan> {
+pub(crate) async fn plan_download(
+    remote: &RemoteFs,
+    source: String,
+    target: PathBuf,
+) -> Result<Plan> {
     let mut plan = Plan::default();
     let metadata = remote
         .sftp
@@ -95,7 +108,11 @@ async fn plan_download(remote: &RemoteFs, source: String, target: PathBuf) -> Re
         .await
         .map_err(|error| Error::from_sftp(error, &source))?;
     if !metadata.file_type().is_dir() {
-        plan.add_file(source, target.display().to_string(), metadata.len());
+        plan.add_file(
+            source,
+            target.display().to_string(),
+            Fingerprint::of_remote(&metadata),
+        );
         return Ok(plan);
     }
     let mut pending = vec![(source, target)];
@@ -124,7 +141,11 @@ async fn plan_download(remote: &RemoteFs, source: String, target: PathBuf) -> Re
             if metadata.file_type().is_dir() {
                 pending.push((path, target));
             } else if metadata.file_type().is_file() {
-                plan.add_file(path, target.display().to_string(), metadata.len());
+                plan.add_file(
+                    path,
+                    target.display().to_string(),
+                    Fingerprint::of_remote(&metadata),
+                );
             } else {
                 plan.skipped += 1;
             }
@@ -135,8 +156,12 @@ async fn plan_download(remote: &RemoteFs, source: String, target: PathBuf) -> Re
 }
 
 impl Plan {
-    fn add_file(&mut self, source: String, target: String, size: u64) {
-        self.bytes += size;
-        self.files.push(PlannedFile { source, target });
+    fn add_file(&mut self, source: String, target: String, version: Fingerprint) {
+        self.bytes += version.size;
+        self.files.push(PlannedFile {
+            source,
+            target,
+            version,
+        });
     }
 }

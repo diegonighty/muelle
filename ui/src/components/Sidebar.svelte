@@ -140,6 +140,7 @@
     display: flex;
     align-items: center;
     border-radius: var(--radius);
+    transition: background-color var(--quick);
   }
 
   li:hover {
@@ -179,6 +180,9 @@
     height: 8px;
     border: 1.5px solid var(--muted);
     border-radius: 50%;
+    transition:
+      background-color 240ms,
+      border-color 240ms;
   }
 
   .dot.online {

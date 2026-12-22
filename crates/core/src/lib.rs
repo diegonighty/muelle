@@ -7,6 +7,8 @@
 pub mod entry;
 pub mod error;
 pub mod exec;
+pub mod export;
+pub mod fingerprint;
 pub mod hosts;
 pub mod local;
 pub mod paths;

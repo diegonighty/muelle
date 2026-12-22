@@ -39,6 +39,12 @@ export interface Settings {
     partialSuffix: string;
     preserveTimes: boolean;
   };
+  editing: {
+    editor: string | null;
+    systemEditors: Record<"windows" | "macos" | "linux", string[][]>;
+    watchIntervalMs: number;
+    maxFileBytes: number;
+  };
   agent: {
     enabled: boolean;
     approvalTimeoutSecs: number;
@@ -130,7 +136,20 @@ export interface Bootstrap {
   /** Program that agents start, followed by the argument `mcp`. */
   executable: string;
   agentLog: string;
+  /** Whether files can be dragged to other programs. */
+  dragOut: boolean;
 }
+
+/** Something to know about a remote file that is open in an editor. */
+export interface EditNotice {
+  id: string;
+  name: string;
+  server: string;
+  /** A conflict expects an answer. */
+  kind: "conflict" | "waiting";
+}
+
+export type DragEnd = "dropped" | "cancelled" | "returned";
 
 export type AgentRequest =
   | { action: "runCommand"; command: string }
@@ -203,6 +222,16 @@ export const api = {
     invoke<void>("resume_transfer", { id, session, overwrite }),
   cancelTransfer: (id: string) => invoke<void>("cancel_transfer", { id }),
   clearFinishedTransfers: () => invoke<void>("clear_finished_transfers"),
+  dragOut: (session: Place, paths: string[]) => invoke<DragEnd>("drag_out", { session, paths }),
+  hasPointer: () => invoke<boolean>("has_pointer"),
+  onDragOutFailed: (handle: (error: AppError) => void) =>
+    listen<AppError>("drag-out-failed", ({ payload }) => handle(payload)),
+
+  editFile: (session: string, path: string) => invoke<void>("edit_file", { session, path }),
+  answerEdit: (id: string, replace: boolean) => invoke<void>("answer_edit", { id, replace }),
+  onEditNotice: (handle: (notice: EditNotice) => void) =>
+    listen<EditNotice>("edit-notice", ({ payload }) => handle(payload)),
+
   answerAgent: (id: string, allow: boolean) => invoke<void>("answer_agent", { id, allow }),
   onAgentRequest: (handle: (question: AgentQuestion) => void) =>
     listen<AgentQuestion>("agent-request", ({ payload }) => handle(payload)),

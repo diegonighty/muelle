@@ -4,9 +4,10 @@
 
 mod agent;
 mod commands;
+mod editing;
 mod state;
 
-use tauri::Manager;
+use tauri::{Manager, RunEvent};
 use tracing_subscriber::EnvFilter;
 
 use crate::state::{AppState, config_directory};
@@ -56,6 +57,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::sessions::write_terminal,
             commands::sessions::resize_terminal,
             commands::sessions::acknowledge_terminal,
+            commands::drag::drag_out,
+            commands::drag::has_pointer,
+            commands::editing::edit_file,
+            commands::editing::answer_edit,
             commands::files::list_directory,
             commands::files::create_directory,
             commands::files::rename_entry,
@@ -66,6 +71,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::transfers::cancel_transfer,
             commands::transfers::clear_finished_transfers,
         ])
-        .run(context)?;
+        .build(context)?
+        .run(|app, event| {
+            if matches!(event, RunEvent::Exit) {
+                app.state::<AppState>().editing.finish();
+            }
+        });
     Ok(())
 }

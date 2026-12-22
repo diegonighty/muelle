@@ -6,6 +6,7 @@ mod common;
 
 use std::{
     fs,
+    io::SeekFrom,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -20,7 +21,11 @@ use muelle_core::{
     settings::Settings,
     transfer::{Direction, Request, Snapshot, State, TransferQueue},
 };
-use tokio::{sync::mpsc, time::timeout};
+use tokio::{
+    io::{AsyncReadExt, AsyncSeekExt},
+    sync::mpsc,
+    time::timeout,
+};
 use uuid::Uuid;
 
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -310,4 +315,46 @@ async fn remote_names_with_separators_should_be_rejected() {
         .delete(&directory, &["../local".to_owned()])
         .await;
     assert_eq!(result.unwrap_err().code(), "invalidName");
+}
+
+#[tokio::test]
+async fn export_should_list_directories_before_their_contents() {
+    let fixture = Fixture::new(None).await;
+    fs::create_dir_all(fixture.remote.join("site/css")).unwrap();
+    fs::write(fixture.remote.join("site/css/main.css"), "body {}").unwrap();
+
+    let sources = [remote_path(&fixture.remote.join("site"))];
+    let exported = fixture.files.transfer.export(&sources).await.unwrap();
+
+    let paths: Vec<_> = exported.iter().map(|item| item.path.clone()).collect();
+    let site = Path::new("site");
+    assert_eq!(
+        paths,
+        [
+            site.to_owned(),
+            site.join("css"),
+            site.join("css").join("main.css")
+        ]
+    );
+}
+
+#[tokio::test]
+async fn exported_file_should_be_readable_from_the_middle() {
+    let fixture = Fixture::new(None).await;
+    fs::write(fixture.remote.join("notes.txt"), "0123456789").unwrap();
+
+    let path = remote_path(&fixture.remote.join("notes.txt"));
+    let mut file = fixture.files.transfer.read(&path).await.unwrap();
+    file.seek(SeekFrom::Start(4)).await.unwrap();
+    let mut rest = String::new();
+    file.read_to_string(&mut rest).await.unwrap();
+
+    assert_eq!(rest, "456789");
+}
+
+#[tokio::test]
+async fn fingerprint_should_be_missing_for_a_deleted_file() {
+    let fixture = Fixture::new(None).await;
+    let path = remote_path(&fixture.remote.join("gone.txt"));
+    assert_eq!(fixture.files.browse.fingerprint(&path).await.unwrap(), None);
 }

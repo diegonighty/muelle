@@ -2,6 +2,10 @@
   import type { Settings } from "../lib/api";
   import { type Key, t } from "../lib/i18n.svelte";
   import { SessionTab, type Tab, app } from "../lib/state.svelte";
+  import { flip } from "svelte/animate";
+  import { cubicOut } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
+  import { morph, ms, slidingPill } from "../lib/motion";
   import Icon, { type IconName } from "./Icon.svelte";
   import WindowControls from "./WindowControls.svelte";
 
@@ -20,12 +24,13 @@
   }
 
   function setView(view: Settings["appearance"]["view"]) {
-    app.settings.appearance.view = view;
+    morph(() => (app.settings.appearance.view = view));
     app.saveSettingsSoon();
   }
 
   function toggleLayout() {
-    app.settings.appearance.layout = otherLayout;
+    const layout = otherLayout;
+    morph(() => (app.settings.appearance.layout = layout));
     app.saveSettingsSoon();
   }
 </script>
@@ -35,7 +40,12 @@
 
   <nav aria-label={t("tabs.label")} data-tauri-drag-region>
     {#each app.tabs as tab (tab.id)}
-      <div class={["tab", { active: tab === app.active }]}>
+      <div
+        class={["tab", { active: tab === app.active }]}
+        in:fly={{ y: 10, duration: ms(200), easing: cubicOut }}
+        out:fade={{ duration: ms(90) }}
+        animate:flip={{ duration: ms(200), easing: cubicOut }}
+      >
         <button
           class="name"
           aria-current={tab === app.active ? "page" : undefined}
@@ -75,7 +85,7 @@
         <Icon name={otherLayout} />
       </button>
     {/if}
-    <div class="segmented" role="group" aria-label={t("view.label")}>
+    <div class="segmented" role="group" aria-label={t("view.label")} {@attach slidingPill}>
       {#each views as { value, icon, label } (value)}
         <button aria-pressed={appearance.view === value} onclick={() => setView(value)}>
           <Icon name={icon} />{t(label)}
@@ -124,6 +134,10 @@
     border-bottom: 0;
     border-radius: 8px 8px 0 0;
     color: var(--muted);
+    transition:
+      background-color var(--quick),
+      border-color var(--quick),
+      color var(--quick);
   }
 
   .tab.active {
@@ -149,6 +163,13 @@
     height: 8px;
     border: 1.5px solid var(--muted);
     border-radius: 50%;
+    transition:
+      background-color 240ms,
+      border-color 240ms;
+  }
+
+  .dot.connecting {
+    animation: pulse 1.1s ease-in-out infinite;
   }
 
   .dot.ready {

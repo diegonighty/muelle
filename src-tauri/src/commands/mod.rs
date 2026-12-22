@@ -7,6 +7,8 @@
 
 pub mod agent;
 pub mod app;
+pub mod drag;
+pub mod editing;
 pub mod files;
 pub mod profiles;
 pub mod sessions;

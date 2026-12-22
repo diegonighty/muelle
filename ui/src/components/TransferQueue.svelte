@@ -5,6 +5,9 @@
   import { formatBytes, formatDuration } from "../lib/format";
   import { language, t, tn } from "../lib/i18n.svelte";
   import { app } from "../lib/state.svelte";
+  import { cubicOut } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
+  import { ms } from "../lib/motion";
   import Icon, { type IconName } from "./Icon.svelte";
 
   const isActive = ({ state }: Transfer) => state === "running" || state === "queued";
@@ -67,7 +70,11 @@
   <ul>
     {#each items as item (item.id)}
       {const label = $derived(status(item))}
-      <li class="{item.direction} {item.state}">
+      <li
+        class="{item.direction} {item.state}"
+        in:fly={{ y: -10, duration: ms(220), easing: cubicOut }}
+        out:fade={{ duration: ms(120) }}
+      >
         <Icon name={icon(item)} />
         <span class="ellipsis" title={item.source}>
           {item.name}
@@ -186,6 +193,7 @@
 
   li > :global(svg) {
     color: var(--accent);
+    transition: color 240ms;
   }
 
   .destination {
@@ -217,6 +225,10 @@
 
   progress::-webkit-progress-value {
     background: var(--accent);
+    /* As long as the time between updates, so that it never stops. */
+    transition:
+      inline-size 240ms linear,
+      background-color 240ms;
   }
 
   .paused progress {

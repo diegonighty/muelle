@@ -25,6 +25,8 @@ pub struct Settings {
     pub connection: Connection,
     /// Transfer queue.
     pub transfers: Transfers,
+    /// Remote files opened in a local editor.
+    pub editing: Editing,
     /// Access for AI agents.
     pub agent: Agent,
 }
@@ -119,6 +121,34 @@ pub struct Transfers {
     pub preserve_times: bool,
 }
 
+/// Remote files opened in a local editor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Editing {
+    /// Program to use. If there is none, one of the system.
+    pub editor: Option<String>,
+    /// Editors to look for, in order.
+    pub system_editors: SystemEditors,
+    /// Milliseconds between checks for saved changes.
+    pub watch_interval_ms: u64,
+    /// Largest file that can be opened.
+    pub max_file_bytes: u64,
+}
+
+/// Text editors of each system, as a program followed by its arguments.
+///
+/// They are always text editors, and never the program associated with the
+/// file: that one could run a file instead of showing it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SystemEditors {
+    /// Editors for Windows.
+    pub windows: Vec<Vec<String>>,
+    /// Editors for macOS.
+    pub macos: Vec<Vec<String>>,
+    /// Editors for Linux and everything else.
+    pub linux: Vec<Vec<String>>,
+}
+
 /// Access for AI agents, over the Model Context Protocol.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -211,6 +241,17 @@ impl Settings {
             (
                 !suffix.is_empty() && !suffix.contains(['/', '\\', ':', '\0']),
                 "transfers.partialSuffix",
+            ),
+            (
+                (100..=60_000).contains(&self.editing.watch_interval_ms),
+                "editing.watchIntervalMs",
+            ),
+            (
+                self.editing
+                    .editor
+                    .as_ref()
+                    .is_none_or(|editor| !editor.trim().is_empty()),
+                "editing.editor",
             ),
             (
                 (5..=3_600).contains(&self.agent.approval_timeout_secs),
