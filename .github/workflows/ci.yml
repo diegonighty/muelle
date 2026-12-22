@@ -25,10 +25,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -51,13 +51,15 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # Tauri checks here that its npm and Rust packages match.
+      - run: npm run tauri build -- --debug --no-bundle
 
   openssh:
     name: Test against OpenSSH
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2
@@ -77,9 +79,10 @@ jobs:
           AuthorizedKeysFile $dir/client.pub
           StrictModes no
           PasswordAuthentication no
+          UsePAM yes
           Subsystem sftp internal-sftp
           CONFIG
-          sudo /usr/sbin/sshd -f "$dir/config"
+          sudo /usr/sbin/sshd -f "$dir/config" -E "$dir/log"
           echo "[127.0.0.1]:2222 $(cat "$dir/host.pub")" > "$dir/known_hosts"
           {
             echo "MUELLE_TEST_PORT=2222"
@@ -87,6 +90,10 @@ jobs:
             echo "MUELLE_TEST_KEY=$dir/client"
             echo "MUELLE_TEST_KNOWN_HOSTS=$dir/known_hosts"
           } >> "$GITHUB_ENV"
+      - name: Check the server with the OpenSSH client
+        run: |
+          ssh -p 2222 -i "$MUELLE_TEST_KEY" -o "UserKnownHostsFile=$MUELLE_TEST_KNOWN_HOSTS" 127.0.0.1 true ||
+            { sudo cat "$RUNNER_TEMP/ssh/log"; exit 1; }
       - run: cargo test --release --locked -p muelle-core --test openssh -- --ignored --nocapture --test-threads 1
       - name: Measure the OpenSSH client, for comparison
         run: |
@@ -100,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - run: npm audit --audit-level high
