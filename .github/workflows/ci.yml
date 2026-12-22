@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev openssh-sftp-server
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - name: Check the interface
+        run: |
+          npm run check
+          npm test
+          npm run build
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  openssh:
+    name: Test against OpenSSH
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+      - name: Start a server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-server libdbus-1-dev
+          sudo mkdir -p /run/sshd
+          dir="$RUNNER_TEMP/ssh"
+          mkdir -p "$dir"
+          ssh-keygen -q -t ed25519 -N '' -f "$dir/host"
+          ssh-keygen -q -t ed25519 -N '' -f "$dir/client"
+          cat > "$dir/config" <<CONFIG
+          ListenAddress 127.0.0.1
+          Port 2222
+          HostKey $dir/host
+          AuthorizedKeysFile $dir/client.pub
+          StrictModes no
+          PasswordAuthentication no
+          Subsystem sftp internal-sftp
+          CONFIG
+          sudo /usr/sbin/sshd -f "$dir/config"
+          echo "[127.0.0.1]:2222 $(cat "$dir/host.pub")" > "$dir/known_hosts"
+          {
+            echo "MUELLE_TEST_PORT=2222"
+            echo "MUELLE_TEST_USER=$USER"
+            echo "MUELLE_TEST_KEY=$dir/client"
+            echo "MUELLE_TEST_KNOWN_HOSTS=$dir/known_hosts"
+          } >> "$GITHUB_ENV"
+      - run: cargo test --release --locked -p muelle-core --test openssh -- --ignored --nocapture --test-threads 1
+      - name: Measure the OpenSSH client, for comparison
+        run: |
+          head -c 512M /dev/urandom > /tmp/reference
+          options=(-q -P 2222 -i "$MUELLE_TEST_KEY" -o "UserKnownHostsFile=$MUELLE_TEST_KNOWN_HOSTS")
+          time sftp "${options[@]}" -b <(echo "put /tmp/reference /tmp/uploaded") 127.0.0.1
+          time sftp "${options[@]}" -b <(echo "get /tmp/uploaded /tmp/downloaded") 127.0.0.1
+
+  audit:
+    name: Audit dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm audit --audit-level high
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit

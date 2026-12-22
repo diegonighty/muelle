@@ -1,0 +1,107 @@
+# Configuration
+
+Muelle keeps its files in one folder:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\io.github.diegonighty.muelle` |
+| macOS | `~/Library/Application Support/io.github.diegonighty.muelle` |
+| Linux | `~/.config/io.github.diegonighty.muelle` |
+
+- `settings.json`: settings
+- `profiles.json`: connections, without passwords
+- `agent.log`: what AI agents asked for
+
+Set `MUELLE_CONFIG_DIR` to use another folder. Set `MUELLE_LOG` to `debug` to print
+diagnostics, using the syntax of
+[`tracing`](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html).
+
+## Settings
+
+The window covers the common settings. The rest can be changed in `settings.json` while
+Muelle is closed. The file only needs the values you want to change. All defaults are in
+[`defaults.json`](../crates/core/config/defaults.json).
+
+### `general`
+
+| Setting | Meaning |
+| --- | --- |
+| `language` | `auto`, `en` or `es` |
+| `confirmDelete` | Ask before deleting |
+| `showHidden` | Show hidden files |
+
+### `appearance`
+
+| Setting | Meaning |
+| --- | --- |
+| `theme` | `oled` or `slate` |
+| `view` | `terminal`, `both` or `files` |
+| `layout` | `stacked` or `side` |
+| `splitRatio` | Share of the terminal, from 0.1 to 0.9 |
+
+### `terminal`
+
+| Setting | Meaning |
+| --- | --- |
+| `termType` | Value of `TERM` on the server |
+| `fontFamily`, `fontSize`, `lineHeight` | Font |
+| `scrollback` | Lines of history |
+| `cursorBlink` | Blinking cursor |
+| `flowControlBytes` | Output that may wait to be drawn before Muelle stops reading |
+
+### `connection`
+
+| Setting | Meaning |
+| --- | --- |
+| `defaultPort` | Port suggested for new connections |
+| `connectTimeoutSecs` | Time allowed to connect |
+| `keepaliveIntervalSecs`, `keepaliveMax` | How a lost connection is detected. An interval of 0 disables it |
+| `windowBytes` | SSH window. A larger one is faster on distant servers |
+| `knownHostsPath` | File of trusted servers, in OpenSSH format |
+| `agentPath` | Socket or pipe of the SSH agent, if it is not the usual one |
+
+### `transfers`
+
+| Setting | Meaning |
+| --- | --- |
+| `parallelJobs` | Items of the queue at the same time. Applies after a restart |
+| `parallelFiles` | Files at the same time within a folder |
+| `requestsInFlight`, `requestBytes` | SFTP requests sent without waiting, and their size |
+| `requestTimeoutSecs` | Time allowed for each answer |
+| `bufferBytes` | Copy buffer |
+| `progressIntervalMs` | Time between progress updates |
+| `partialSuffix` | Suffix of unfinished files |
+| `preserveTimes` | Keep the modification date |
+
+### `agent`
+
+| Setting | Meaning |
+| --- | --- |
+| `enabled` | Accept [AI agents](AGENTS.md) |
+| `approvalTimeoutSecs` | Time you have to answer. Silence is a no |
+| `commandTimeoutSecs`, `maxCommandTimeoutSecs` | Time a command may run, by default and at most |
+| `maxOutputBytes` | Output returned to the agent, for each stream |
+
+## Following the folder of the terminal
+
+The link button of the remote pane works when the shell reports its folder with the
+sequence known as OSC 7. Fish does it on its own. For Bash, add this to `~/.bashrc` on the
+server:
+
+```bash
+PROMPT_COMMAND='printf "\e]7;file://%s%s\e\\" "$HOSTNAME" "$PWD"'
+```
+
+For Zsh, add this to `~/.zshrc`:
+
+```zsh
+precmd() { printf '\e]7;file://%s%s\e\\' "$HOST" "$PWD" }
+```
+
+## Languages and themes
+
+Both are part of the interface, so changing them means building Muelle:
+
+- A language is a file in `ui/src/locales`. Copy `en.json`, name it after the language
+  code and translate it.
+- A theme is a block in `ui/src/themes.css`, listed in `ui/src/lib/themes.ts`.

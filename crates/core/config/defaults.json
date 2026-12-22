@@ -1,0 +1,49 @@
+{
+  "general": {
+    "language": "auto",
+    "confirmDelete": true,
+    "showHidden": true
+  },
+  "appearance": {
+    "theme": "oled",
+    "view": "both",
+    "layout": "stacked",
+    "splitRatio": 0.5
+  },
+  "terminal": {
+    "termType": "xterm-256color",
+    "fontFamily": "\"Cascadia Mono\", \"JetBrains Mono\", Menlo, Consolas, monospace",
+    "fontSize": 14,
+    "lineHeight": 1.2,
+    "scrollback": 10000,
+    "cursorBlink": true,
+    "flowControlBytes": 1048576
+  },
+  "connection": {
+    "defaultPort": 22,
+    "connectTimeoutSecs": 15,
+    "keepaliveIntervalSecs": 20,
+    "keepaliveMax": 3,
+    "windowBytes": 16777216,
+    "knownHostsPath": "~/.ssh/known_hosts",
+    "agentPath": null
+  },
+  "transfers": {
+    "parallelJobs": 3,
+    "parallelFiles": 6,
+    "requestsInFlight": 64,
+    "requestBytes": 32768,
+    "requestTimeoutSecs": 30,
+    "bufferBytes": 262144,
+    "progressIntervalMs": 200,
+    "partialSuffix": ".muelle-part",
+    "preserveTimes": true
+  },
+  "agent": {
+    "enabled": false,
+    "approvalTimeoutSecs": 300,
+    "commandTimeoutSecs": 120,
+    "maxCommandTimeoutSecs": 3600,
+    "maxOutputBytes": 65536
+  }
+}

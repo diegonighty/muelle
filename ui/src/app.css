@@ -1,0 +1,167 @@
+:root {
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --radius: 6px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--text);
+  font: 13px/1.4 var(--font-ui);
+  user-select: none;
+  accent-color: var(--remote);
+}
+
+::selection {
+  background: var(--term-selection);
+}
+
+* {
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  white-space: nowrap;
+  cursor: default;
+}
+
+button:where(:hover:not(:disabled)) {
+  background: var(--raised);
+}
+
+button:disabled {
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--remote);
+  outline-offset: -2px;
+}
+
+.button {
+  padding: 8px 16px;
+  background: var(--raised);
+}
+
+.button:where(:hover:not(:disabled)) {
+  background: var(--line);
+}
+
+.button.primary {
+  background: var(--remote);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.button.primary:where(:hover:not(:disabled)) {
+  filter: brightness(1.1);
+}
+
+.button.danger {
+  background: var(--danger);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.icon-button {
+  padding: 5px;
+  color: var(--muted);
+}
+
+.icon-button:where(:hover:not(:disabled)) {
+  color: var(--text);
+}
+
+.icon-button[aria-pressed="true"] {
+  color: var(--remote);
+}
+
+.input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--field);
+  user-select: text;
+}
+
+.input:focus-visible {
+  outline-offset: 0;
+}
+
+.input.mono {
+  font: 350 12.5px/1.4 var(--font-mono);
+}
+
+.segmented {
+  display: flex;
+  width: max-content;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+}
+
+.segmented button {
+  padding: 4px 10px;
+  color: var(--muted);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

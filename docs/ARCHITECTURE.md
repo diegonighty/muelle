@@ -1,0 +1,51 @@
+# Architecture
+
+```text
+ui/            Interface: Svelte, TypeScript and xterm.js
+src-tauri/     Desktop shell: windows, commands and the agent server
+crates/core/   Engine: SSH, SFTP, transfers and settings
+```
+
+The engine knows nothing about windows. The interface has no access to the disk or the
+network: everything goes through the commands in `src-tauri/src/commands`.
+
+## Connections
+
+A session is two SSH connections to the same server:
+
+- One for the shell, and for the commands of agents.
+- One for files, with a channel to browse and another one for transfers.
+
+A large transfer therefore never delays what you type, and listings stay quick.
+
+Connecting follows a fixed order: verify the key of the server, load the credentials,
+authenticate. The file connection opens only after the first one succeeds.
+
+## Terminal
+
+Output travels to the interface as raw bytes. The interface acknowledges what it has
+drawn, and the engine stops reading from the server when too much is waiting. A command
+that prints without end therefore fills neither the memory nor the way of Ctrl+C.
+
+## Transfers
+
+A transfer first makes a plan: the list of folders and files. Each file is written under a
+temporary name and renamed when it is complete. If a transfer is paused or fails, it
+continues where it was, as long as the source has not changed. Many requests are sent
+without waiting for their answers, which is what makes SFTP fast on distant servers.
+
+## Agents
+
+```text
+agent ── standard input and output ── muelle mcp ── socket or pipe ── Muelle ── SSH ── server
+```
+
+`muelle mcp` is the same program without a window. It holds no credentials and makes no
+decisions: it forwards each request over its own connection, and closing the connection
+cancels the request. The application checks the permissions, asks the user, does the work
+and records it. See `src-tauri/src/agent`.
+
+## Errors
+
+Every error has a stable code. The interface uses it to show a translated explanation, and
+to decide what to do next, such as asking for a password.

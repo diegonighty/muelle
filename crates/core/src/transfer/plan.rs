@@ -1,0 +1,142 @@
+//! Deciding which files a transfer is made of.
+
+use std::path::{Path, PathBuf};
+
+use super::{Direction, Request};
+use crate::{Error, Result, paths, remote::RemoteFs};
+
+/// Everything a transfer has to do.
+#[derive(Debug, Default)]
+pub(super) struct Plan {
+    /// Destination directories, parents first.
+    pub(super) directories: Vec<String>,
+    pub(super) files: Vec<PlannedFile>,
+    pub(super) bytes: u64,
+    pub(super) skipped: usize,
+}
+
+#[derive(Debug)]
+pub(super) struct PlannedFile {
+    pub(super) source: String,
+    pub(super) target: String,
+}
+
+/// Name of the item being copied.
+pub(super) fn source_name(request: &Request) -> Result<String> {
+    let name = match request.direction {
+        Direction::Upload => Path::new(&request.source)
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned()),
+        Direction::Download => paths::remote_name(&request.source).map(str::to_owned),
+    };
+    name.ok_or_else(|| Error::InvalidName(request.source.clone()))
+}
+
+pub(super) async fn build(remote: &RemoteFs, request: &Request, name: &str) -> Result<Plan> {
+    match request.direction {
+        Direction::Upload => {
+            paths::check_remote_name(name)?;
+            let target = paths::join_remote(&request.destination, name);
+            let source = PathBuf::from(&request.source);
+            tokio::task::spawn_blocking(move || plan_upload(source, target))
+                .await
+                .map_err(|error| Error::Io(error.to_string()))?
+        }
+        Direction::Download => {
+            let target = paths::join_local(Path::new(&request.destination), name)?;
+            plan_download(remote, request.source.clone(), target).await
+        }
+    }
+}
+
+fn plan_upload(source: PathBuf, target: String) -> Result<Plan> {
+    let mut plan = Plan::default();
+    let metadata = source
+        .metadata()
+        .map_err(|error| Error::from_io(&error, &source))?;
+    if !metadata.is_dir() {
+        plan.add_file(source.display().to_string(), target, metadata.len());
+        return Ok(plan);
+    }
+    let mut pending = vec![(source, target)];
+    while let Some((source, target)) = pending.pop() {
+        let failed = |error: std::io::Error| Error::from_io(&error, &source);
+        for item in std::fs::read_dir(&source).map_err(failed)? {
+            let item = item.map_err(failed)?;
+            let name = item.file_name();
+            let name = name
+                .to_str()
+                .ok_or_else(|| Error::InvalidName(name.to_string_lossy().into_owned()))?;
+            paths::check_remote_name(name)?;
+            let target = paths::join_remote(&target, name);
+            let path = item.path();
+            let is_link = item.file_type().map_err(failed)?.is_symlink();
+            match path.metadata() {
+                Ok(metadata) if metadata.is_file() => {
+                    plan.add_file(path.display().to_string(), target, metadata.len());
+                }
+                // Following links to directories could loop forever.
+                Ok(metadata) if metadata.is_dir() && !is_link => pending.push((path, target)),
+                Ok(_) => plan.skipped += 1,
+                Err(_) if is_link => plan.skipped += 1,
+                Err(error) => return Err(Error::from_io(&error, &path)),
+            }
+        }
+        plan.directories.push(target);
+    }
+    Ok(plan)
+}
+
+async fn plan_download(remote: &RemoteFs, source: String, target: PathBuf) -> Result<Plan> {
+    let mut plan = Plan::default();
+    let metadata = remote
+        .sftp
+        .metadata(source.as_str())
+        .await
+        .map_err(|error| Error::from_sftp(error, &source))?;
+    if !metadata.file_type().is_dir() {
+        plan.add_file(source, target.display().to_string(), metadata.len());
+        return Ok(plan);
+    }
+    let mut pending = vec![(source, target)];
+    while let Some((source, target)) = pending.pop() {
+        let items = remote
+            .sftp
+            .read_dir(source.as_str())
+            .await
+            .map_err(|error| Error::from_sftp(error, &source))?;
+        for item in items {
+            let name = item.file_name();
+            let path = paths::join_remote(&source, &name);
+            let target = paths::join_local(&target, &name)?;
+            let metadata = if item.file_type().is_symlink() {
+                match remote.sftp.metadata(path.as_str()).await {
+                    Ok(metadata) if metadata.file_type().is_file() => metadata,
+                    // Broken links, and links to directories that could loop.
+                    _ => {
+                        plan.skipped += 1;
+                        continue;
+                    }
+                }
+            } else {
+                item.metadata()
+            };
+            if metadata.file_type().is_dir() {
+                pending.push((path, target));
+            } else if metadata.file_type().is_file() {
+                plan.add_file(path, target.display().to_string(), metadata.len());
+            } else {
+                plan.skipped += 1;
+            }
+        }
+        plan.directories.push(target.display().to_string());
+    }
+    Ok(plan)
+}
+
+impl Plan {
+    fn add_file(&mut self, source: String, target: String, size: u64) {
+        self.bytes += size;
+        self.files.push(PlannedFile { source, target });
+    }
+}

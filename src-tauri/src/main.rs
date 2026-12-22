@@ -1,0 +1,71 @@
+//! Desktop shell of Muelle: exposes `muelle-core` to the interface.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod agent;
+mod commands;
+mod state;
+
+use tauri::Manager;
+use tracing_subscriber::EnvFilter;
+
+use crate::state::{AppState, config_directory};
+
+/// Environment variable that controls logging, such as `MUELLE_LOG=debug`.
+const LOG_VARIABLE: &str = "MUELLE_LOG";
+
+/// Runs as a server for AI agents, instead of opening a window.
+const MCP_ARGUMENT: &str = "mcp";
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let filter = EnvFilter::try_from_env(LOG_VARIABLE).unwrap_or_else(|_| EnvFilter::new("warn"));
+    // Standard output belongs to the agent when running as its server.
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .init();
+
+    let context = tauri::generate_context!();
+    if std::env::args().nth(1).as_deref() == Some(MCP_ARGUMENT) {
+        return agent::mcp::serve(config_directory(&context.config().identifier)?);
+    }
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let state = AppState::new(app.handle())?;
+            let agents = state.settings().agent.enabled;
+            app.manage(state);
+            // Agents are an extra: the application is useful without them.
+            let state = app.state::<AppState>();
+            if let Err(error) = state.agents.set_enabled(app.handle(), agents) {
+                tracing::error!(%error, "agents cannot connect");
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::agent::answer_agent,
+            commands::app::bootstrap,
+            commands::app::save_settings,
+            commands::profiles::save_profile,
+            commands::profiles::delete_profile,
+            commands::sessions::connect,
+            commands::sessions::trust_host,
+            commands::sessions::disconnect,
+            commands::sessions::open_terminal,
+            commands::sessions::write_terminal,
+            commands::sessions::resize_terminal,
+            commands::sessions::acknowledge_terminal,
+            commands::files::list_directory,
+            commands::files::create_directory,
+            commands::files::rename_entry,
+            commands::files::delete_entries,
+            commands::transfers::add_transfers,
+            commands::transfers::pause_transfer,
+            commands::transfers::resume_transfer,
+            commands::transfers::cancel_transfer,
+            commands::transfers::clear_finished_transfers,
+        ])
+        .run(context)?;
+    Ok(())
+}

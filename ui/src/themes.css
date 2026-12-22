@@ -1,0 +1,89 @@
+/*
+ * A theme is a set of colors. To add one, copy a block, rename it and list it in
+ * lib/themes.ts. The terminal reads its palette from the same variables.
+ */
+
+/* True black, so that OLED pixels switch off. Text is not pure white, which
+   would glow against it. */
+[data-theme="oled"] {
+  --ground: #000000;
+  --panel: #000000;
+  --field: #0b0d0e;
+  --raised: #15191b;
+  --hover: #101315;
+  --line: #22282b;
+  --line-strong: #3a4347;
+  --text: #d5dcdf;
+  --muted: #8d999f;
+  --local: #e8ad55;
+  --local-tint: #2a1e0a;
+  --remote: #68bce0;
+  --remote-tint: #0a2430;
+  --on-accent: #04141c;
+  --success: #7ac796;
+  --danger: #f08c7e;
+  --danger-tint: #2d100c;
+  --shadow: 0 12px 32px #000000;
+
+  --term-background: #000000;
+  --term-foreground: #d5dcdf;
+  --term-selection: #24485a;
+  --term-black: #2a3135;
+  --term-red: #f08c7e;
+  --term-green: #7ac796;
+  --term-yellow: #e8ad55;
+  --term-blue: #68a8e8;
+  --term-magenta: #c79be0;
+  --term-cyan: #68c7cf;
+  --term-white: #c3cbce;
+  --term-bright-black: #6d7a80;
+  --term-bright-red: #ffa99d;
+  --term-bright-green: #9be0b3;
+  --term-bright-yellow: #ffcb7d;
+  --term-bright-blue: #92c5fa;
+  --term-bright-magenta: #ddb9f0;
+  --term-bright-cyan: #93e2e8;
+  --term-bright-white: #eef2f3;
+}
+
+/* Softer, for LCD screens where black looks grey anyway. */
+[data-theme="slate"] {
+  --ground: #1a2a33;
+  --panel: #20333d;
+  --field: #111c23;
+  --raised: #2a414d;
+  --hover: #263b46;
+  --line: #334b57;
+  --line-strong: #4b6572;
+  --text: #e6eef1;
+  --muted: #a3b7c0;
+  --local: #f0b65e;
+  --local-tint: #4d4631;
+  --remote: #6fc5ea;
+  --remote-tint: #2a5267;
+  --on-accent: #0d2430;
+  --success: #83d3a0;
+  --danger: #f5988a;
+  --danger-tint: #4a2d2b;
+  --shadow: 0 12px 32px #00000080;
+
+  --term-background: #111c23;
+  --term-foreground: #e6eef1;
+  --term-selection: #2f5a6e;
+  --term-black: #2a414d;
+  --term-red: #f5988a;
+  --term-green: #83d3a0;
+  --term-yellow: #f0b65e;
+  --term-blue: #7db4ee;
+  --term-magenta: #cda6e4;
+  --term-cyan: #74cfd6;
+  --term-white: #d0dade;
+  --term-bright-black: #7f949e;
+  --term-bright-red: #ffb3a8;
+  --term-bright-green: #a4e6bb;
+  --term-bright-yellow: #ffd08a;
+  --term-bright-blue: #a0ccfb;
+  --term-bright-magenta: #e0c2f1;
+  --term-bright-cyan: #9ce6eb;
+  --term-bright-white: #f5f9fa;
+}

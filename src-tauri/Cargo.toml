@@ -1,0 +1,29 @@
+[package]
+name = "muelle"
+description = "SSH terminal and SFTP file manager in one window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+dirs = "7.0.0"
+humantime = "2.4.0"
+muelle-core.workspace = true
+rmcp = { version = "3.17.0", default-features = false, features = ["server", "macros", "transport-io"] }
+schemars = "1.2.3"
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid.workspace = true
+
+[lints]
+workspace = true

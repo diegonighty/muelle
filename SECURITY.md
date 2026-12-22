@@ -1,0 +1,40 @@
+# Security
+
+## Reporting a problem
+
+Please do not open a public issue. Use
+[private vulnerability reporting](https://github.com/diegonighty/muelle/security/advisories/new)
+instead. Only the latest version is supported.
+
+Muelle has not had an independent security audit.
+
+## Design
+
+**Servers.** The key of a server is checked during the handshake, before any credential is
+sent. Unknown keys are shown to the user. Changed and revoked keys are refused, with no
+button to continue anyway. RSA signatures based on SHA-1 are not accepted.
+
+**Credentials.** Passwords and passphrases are stored only on request, in Windows
+Credential Manager, the macOS Keychain or the Secret Service on Linux. They are erased from the
+memory of the engine after use. The interface handles them while they are typed, and
+cannot guarantee the same. A saved secret is deleted when the address, port, user or
+authentication of its connection changes. A password is never sent as the answer to
+another question, such as a one-time code.
+
+**Files.** Servers are not trusted to name files. Names that would leave the destination
+folder, or that mean something special to Windows, are rejected. Links inside folders are
+skipped when copying and never followed when deleting. Deleting on this computer uses the
+recycle bin. Deleting on a server is permanent.
+
+**Interface.** It has a strict content security policy, loads nothing from the network and
+can only call the commands of the application.
+
+**AI agents.** They are off by default, and each server has to be made available. Requests
+arrive through a pipe or socket that other users cannot use and the network cannot reach.
+Questions show invisible characters, so that a command cannot pretend to be another one.
+[docs/AGENTS.md](docs/AGENTS.md) describes the permissions and their limits.
+
+## Out of scope
+
+Programs running as the same user can read what Muelle can read. It does not try to
+protect against them.
