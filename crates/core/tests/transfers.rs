@@ -30,6 +30,8 @@ use tokio::{
 use uuid::Uuid;
 
 const PATIENCE: Duration = Duration::from_secs(30);
+/// Slow enough to stop a transfer halfway, however fast the computer is.
+const SLOW: Option<Duration> = Some(Duration::from_millis(10));
 
 struct Fixture {
     local: PathBuf,
@@ -59,6 +61,7 @@ impl Fixture {
         })
         .await;
         let mut settings = Settings::defaults().unwrap();
+        settings.transfers.progress_interval_ms = 50;
         change(&mut settings);
         settings.connection.known_hosts_path =
             directory.path().join("known_hosts").display().to_string();
@@ -238,7 +241,7 @@ async fn existing_file_should_only_be_replaced_when_allowed() {
 
 async fn pause_and_resume(direction: Direction) {
     // What may be on its way has to be sent again, so keep it small.
-    let mut fixture = Fixture::with(Some(Duration::from_millis(1)), |settings| {
+    let mut fixture = Fixture::with(SLOW, |settings| {
         settings.transfers.channels = 4;
         settings.transfers.requests_in_flight = 4;
         settings.transfers.buffer_bytes = 65_536;
@@ -290,7 +293,7 @@ async fn paused_download_should_continue_where_it_was() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancel_should_leave_nothing_behind() {
-    let mut fixture = Fixture::new(Some(Duration::from_millis(1))).await;
+    let mut fixture = Fixture::new(SLOW).await;
     fs::write(fixture.local.join("big.bin"), sample(12_000_000)).unwrap();
     let id = fixture.add(Direction::Upload, "big.bin", false);
     fixture.wait(|change| change.bytes_done > 1_000_000).await;
