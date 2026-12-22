@@ -39,7 +39,11 @@ has used the window much yet.
 
 ## Install
 
-There are no installers yet. Build it with [Rust](https://rustup.rs) 1.90 or newer,
+**Windows:** download the installer from the
+[latest release](https://github.com/diegonighty/muelle/releases/latest). It is not signed yet,
+so Windows may warn you before opening it.
+
+**macOS and Linux:** there are no installers yet. Build it with [Rust](https://rustup.rs) 1.90 or newer,
 [Node.js](https://nodejs.org) 22 or newer and the
 [system libraries that Tauri needs](https://tauri.app/start/prerequisites/):
 
