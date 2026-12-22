@@ -2,8 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
+use futures::{StreamExt, TryStreamExt, stream};
+use russh_sftp::client::fs::Metadata;
+
 use super::{Direction, Request};
 use crate::{Error, Result, fingerprint::Fingerprint, paths, remote::RemoteFs};
+
+/// Remote folders listed at the same time.
+const PARALLEL_LISTINGS: usize = 16;
 
 /// Everything a transfer has to do.
 #[derive(Debug, Default)]
@@ -93,6 +99,7 @@ fn plan_upload(source: PathBuf, target: String) -> Result<Plan> {
         }
         plan.directories.push(target);
     }
+    plan.directories.sort_by_key(|directory| depth(directory));
     Ok(plan)
 }
 
@@ -115,44 +122,67 @@ pub(crate) async fn plan_download(
         );
         return Ok(plan);
     }
-    let mut pending = vec![(source, target)];
-    while let Some((source, target)) = pending.pop() {
-        let items = remote
-            .sftp
-            .read_dir(source.as_str())
-            .await
-            .map_err(|error| Error::from_sftp(error, &source))?;
-        for item in items {
-            let name = item.file_name();
-            let path = paths::join_remote(&source, &name);
-            let target = paths::join_local(&target, &name)?;
-            let metadata = if item.file_type().is_symlink() {
-                match remote.sftp.metadata(path.as_str()).await {
-                    Ok(metadata) if metadata.file_type().is_file() => metadata,
-                    // Broken links, and links to directories that could loop.
-                    _ => {
-                        plan.skipped += 1;
-                        continue;
-                    }
+    // One level at a time: distant servers take long to answer, but can answer
+    // many questions at once.
+    let mut level = vec![(source, target)];
+    while !level.is_empty() {
+        let folders: Vec<Folder> = stream::iter(level)
+            .map(|(source, target)| list_folder(remote, source, target))
+            .buffered(PARALLEL_LISTINGS)
+            .try_collect()
+            .await?;
+        level = Vec::new();
+        for folder in folders {
+            plan.directories.push(folder.target.display().to_string());
+            for (path, target, metadata) in folder.entries {
+                match metadata {
+                    Some(metadata) if metadata.file_type().is_dir() => level.push((path, target)),
+                    Some(metadata) if metadata.file_type().is_file() => plan.add_file(
+                        path,
+                        target.display().to_string(),
+                        Fingerprint::of_remote(&metadata),
+                    ),
+                    _ => plan.skipped += 1,
                 }
-            } else {
-                item.metadata()
-            };
-            if metadata.file_type().is_dir() {
-                pending.push((path, target));
-            } else if metadata.file_type().is_file() {
-                plan.add_file(
-                    path,
-                    target.display().to_string(),
-                    Fingerprint::of_remote(&metadata),
-                );
-            } else {
-                plan.skipped += 1;
             }
         }
-        plan.directories.push(target.display().to_string());
     }
     Ok(plan)
+}
+
+/// A remote folder, and where each of its entries has to go. Links that cannot
+/// be followed have no metadata.
+struct Folder {
+    target: PathBuf,
+    entries: Vec<(String, PathBuf, Option<Metadata>)>,
+}
+
+async fn list_folder(remote: &RemoteFs, source: String, target: PathBuf) -> Result<Folder> {
+    let items = remote
+        .sftp
+        .read_dir(source.as_str())
+        .await
+        .map_err(|error| Error::from_sftp(error, &source))?;
+    let mut entries = Vec::new();
+    for item in items {
+        let name = item.file_name();
+        let path = paths::join_remote(&source, &name);
+        let target = paths::join_local(&target, &name)?;
+        let metadata = if item.file_type().is_symlink() {
+            // Broken links, and links to directories that could loop, are left out.
+            let followed = remote.sftp.metadata(path.as_str()).await.ok();
+            followed.filter(|metadata| metadata.file_type().is_file())
+        } else {
+            Some(item.metadata())
+        };
+        entries.push((path, target, metadata));
+    }
+    Ok(Folder { target, entries })
+}
+
+/// How deep a path is, compared with others of the same plan.
+pub(super) fn depth(path: &str) -> usize {
+    path.matches(['/', '\\']).count()
 }
 
 impl Plan {

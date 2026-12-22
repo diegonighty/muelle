@@ -5,6 +5,24 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- Buttons to go back and forward between folders, also with Alt and the arrow keys
+
+### Changed
+
+- Transfers with distant servers are much faster: several channels share the work, and small
+  files need fewer round trips
+- Double-clicking a file opens it, on both sides. To copy files, drag them
+- The buttons to move between folders are next to the path, below the name of each side
+- `channels` and `filesPerChannel` replace the setting `parallelFiles`
+
+### Removed
+
+- The arrow buttons between the two sides, and **Upload** and **Download** in the menu
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

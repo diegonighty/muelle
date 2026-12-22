@@ -5,6 +5,7 @@
 mod common;
 
 use std::{
+    cell::Cell,
     fs,
     io::SeekFrom,
     path::{Path, PathBuf},
@@ -43,6 +44,10 @@ struct Fixture {
 
 impl Fixture {
     async fn new(delay: Option<Duration>) -> Self {
+        Self::with(delay, |_| {}).await
+    }
+
+    async fn with(delay: Option<Duration>, change: impl FnOnce(&mut Settings)) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let [local, remote] = ["local", "remote"].map(|name| directory.path().join(name));
         fs::create_dir(&local).unwrap();
@@ -54,6 +59,7 @@ impl Fixture {
         })
         .await;
         let mut settings = Settings::defaults().unwrap();
+        change(&mut settings);
         settings.connection.known_hosts_path =
             directory.path().join("known_hosts").display().to_string();
         let profile = Profile {
@@ -231,7 +237,13 @@ async fn existing_file_should_only_be_replaced_when_allowed() {
 }
 
 async fn pause_and_resume(direction: Direction) {
-    let mut fixture = Fixture::new(Some(Duration::from_millis(1))).await;
+    // What may be on its way has to be sent again, so keep it small.
+    let mut fixture = Fixture::with(Some(Duration::from_millis(1)), |settings| {
+        settings.transfers.channels = 4;
+        settings.transfers.requests_in_flight = 4;
+        settings.transfers.buffer_bytes = 65_536;
+    })
+    .await;
     let contents = sample(12_000_000);
     let (from, to) = match direction {
         Direction::Upload => (fixture.local.clone(), fixture.remote.clone()),
@@ -250,11 +262,17 @@ async fn pause_and_resume(direction: Direction) {
         .queue
         .resume(id, Uuid::nil(), remote, false)
         .unwrap();
-    let running = fixture
-        .wait(|change| change.state == State::Running && change.bytes_done > 0)
+    // The first changes still show how far it was before.
+    let restart = Cell::new(u64::MAX);
+    let end = fixture
+        .wait(|change| {
+            if change.state == State::Running && change.bytes_done > 0 {
+                restart.set(restart.get().min(change.bytes_done));
+            }
+            matches!(change.state, State::Completed | State::Failed)
+        })
         .await;
-    assert!(running.bytes_done > 1_000_000, "it started over");
-    let end = fixture.wait_end().await;
+    assert!(restart.get() > 1_000_000, "it started over");
     assert_eq!(end.state, State::Completed, "{:?}", end.error);
     assert_eq!(end.bytes_done, end.bytes_total);
     assert!(fs::read(to.join("big.bin")).unwrap() == contents);

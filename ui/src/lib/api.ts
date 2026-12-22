@@ -30,7 +30,8 @@ export interface Settings {
   };
   transfers: {
     parallelJobs: number;
-    parallelFiles: number;
+    channels: number;
+    filesPerChannel: number;
     requestsInFlight: number;
     requestBytes: number;
     requestTimeoutSecs: number;

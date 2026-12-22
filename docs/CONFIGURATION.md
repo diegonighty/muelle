@@ -65,7 +65,8 @@ Muelle is closed. The file only needs the values you want to change. All default
 | Setting | Meaning |
 | --- | --- |
 | `parallelJobs` | Items of the queue at the same time. Applies after a restart |
-| `parallelFiles` | Files at the same time within a folder |
+| `channels` | SFTP channels that share the work. More are faster on distant servers, but servers limit them, often to 10 |
+| `filesPerChannel` | Files of a folder at the same time in each channel |
 | `requestsInFlight`, `requestBytes` | SFTP requests sent without waiting, and their size |
 | `requestTimeoutSecs` | Time allowed for each answer |
 | `bufferBytes` | Copy buffer |
@@ -108,12 +109,13 @@ terminal without asking for anything, it works in Muelle too.
 
 ## Opening files of this computer
 
-**Edit** in the menu of a file, or F4, opens it in the text editor. **Open with…**, on
-Windows, asks which program to use. Double-clicking a file uploads it.
+Double-click a file, or press F4, to open it in the text editor. On Windows, Muelle asks
+which program to use if you have not chosen an editor. **Open with…**, in the menu of the
+file, always asks.
 
 ## Editing remote files
 
-Choose **Edit** in the menu of a file, or press F4. A copy opens in the editor, and Muelle
+Double-click a file, or press F4. A copy opens in the editor, and Muelle
 uploads it each time you save.
 
 - If the file also changed on the server, Muelle asks before replacing it.

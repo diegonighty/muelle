@@ -6,6 +6,7 @@
 
 mod copy;
 pub(crate) mod plan;
+mod stripes;
 
 use std::{
     collections::HashMap,
@@ -22,7 +23,7 @@ use tokio::sync::{Notify, Semaphore};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use self::plan::Plan;
+use self::{plan::Plan, stripes::Stripes};
 use crate::{Error, Result, fingerprint::Fingerprint, remote::RemoteFs, settings::Transfers};
 
 /// Weight of the newest sample in the displayed speed.
@@ -148,7 +149,15 @@ struct Work {
     /// Sizes of the finished files, by position in the plan.
     finished: Mutex<HashMap<usize, u64>>,
     /// Unfinished temporary files created by this job.
-    partials: Mutex<HashMap<String, Fingerprint>>,
+    partials: Mutex<HashMap<String, Partial>>,
+}
+
+/// A temporary file that is not complete.
+struct Partial {
+    /// The source it was being copied from.
+    source: Fingerprint,
+    /// What has been uploaded. Downloads are written in order.
+    stripes: Option<Arc<Stripes>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -432,8 +441,19 @@ impl Job {
             status.skipped = plan.skipped;
             status.sample = (Instant::now(), done);
         }
-        let copier = copy::Copier {
-            remote: &remote,
+        // Opening more channels takes a while, so there has to be enough to do.
+        let is_large = plan.bytes > self.settings.window() || plan.files.len() > 1;
+        let channels = if is_large {
+            remote.channels().await
+        } else {
+            vec![remote]
+        };
+        let mut copier = copy::Copier {
+            large_files: Semaphore::new(channels.len()),
+            channels,
+            next_channel: AtomicUsize::new(0),
+            total: plan.bytes,
+            fresh: false,
             settings: &self.settings,
             direction: request.direction,
             overwrite: request.overwrite,
@@ -441,10 +461,11 @@ impl Job {
             partials: &work.partials,
         };
         if !work.prepared {
-            copier.create_directories(&plan.directories).await?;
+            copier.fresh = copier.create_directories(&plan.directories).await?;
             work.prepared = true;
         }
         let work = &*work;
+        let at_once = copier.channels.len() * self.settings.files_per_channel;
         let pending = plan
             .files
             .iter()
@@ -453,7 +474,7 @@ impl Job {
             .map(Ok);
         stream::iter(pending)
             .into_stream()
-            .try_for_each_concurrent(self.settings.parallel_files, |(index, file)| {
+            .try_for_each_concurrent(at_once, |(index, file)| {
                 let copier = &copier;
                 let finished = &work.finished;
                 async move {

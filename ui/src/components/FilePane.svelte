@@ -8,7 +8,7 @@
   import { pop, slideFolder } from "../lib/motion";
   import { folderDepth, joinPath } from "../lib/paths";
   import { emptySelection, select } from "../lib/selection";
-  import { type SessionTab, type Side, app, selectedSources, transfer } from "../lib/state.svelte";
+  import { type SessionTab, type Side, app, selectedSources } from "../lib/state.svelte";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import Icon from "./Icon.svelte";
 
@@ -23,7 +23,6 @@
   const place = $derived(side === "local" ? null : (tab.session ?? undefined));
   const usable = $derived(place !== undefined);
   const label = $derived(side === "local" ? t("files.local") : tab.profile.name);
-  const direction = $derived(side === "local" ? "upload" : "download");
 
   let list = $state<HTMLElement>();
   let rows = $state<HTMLElement>();
@@ -79,15 +78,18 @@
     if (!pane.listing) return;
     const path = joinPath(pane.listing.path, entry.name);
     if (entry.kind === "directory") {
-      tab.follow = side === "remote" ? false : tab.follow;
+      stopFollowing();
       void pane.load(path);
     } else if (entry.kind === "file") {
-      void transfer(tab, direction, [{ path, name: entry.name }]);
+      void openFile(entry);
     }
   }
 
-  async function edit(entry: Entry) {
+  /** Opens a file with the chosen editor. Saving one of the server uploads it. */
+  async function openFile(entry: Entry) {
     if (place === undefined || !pane.listing) return;
+    // Without an editor of choice, let the person pick a program each time.
+    if (side === "local" && app.openWith && !app.settings.editing.editor) return openWith(entry);
     try {
       await api.editFile(place, joinPath(pane.listing.path, entry.name));
     } catch (error) {
@@ -101,7 +103,19 @@
   }
 
   function goUp() {
-    if (pane.listing?.parent) void pane.load(pane.listing.parent);
+    if (!pane.listing?.parent) return;
+    stopFollowing();
+    void pane.load(pane.listing.parent);
+  }
+
+  function travel(way: "back" | "forward") {
+    stopFollowing();
+    void pane.travel(way);
+  }
+
+  /** Going somewhere else by hand ends following the terminal. */
+  function stopFollowing() {
+    if (side === "remote") tab.follow = false;
   }
 
   function press(event: PointerEvent, entry: Entry) {
@@ -137,17 +151,10 @@
       items.push({ label: t("files.open"), run: () => activate(only) });
     }
     if (only?.kind === "file") {
-      items.push({ label: t("files.edit"), run: () => void edit(only) });
+      items.push({ label: t("files.open"), run: () => activate(only) });
       if (side === "local" && app.openWith) {
         items.push({ label: t("files.openWith"), run: () => openWith(only) });
       }
-    }
-    if (chosen.length > 0) {
-      items.push({
-        label: t(side === "local" ? "files.upload" : "files.download"),
-        disabled: !tab.session,
-        run: () => void transfer(tab, direction, selectedSources(pane)),
-      });
     }
     if (only) items.push({ label: t("files.rename"), run: () => void rename(only.name) });
     items.push({ label: t("files.newFolder"), run: () => void createFolder() });
@@ -240,10 +247,21 @@
       Backspace: goUp,
       Delete: () => void remove(),
       F2: () => cursor && void rename(cursor.name),
-      F4: () => cursor?.kind === "file" && void edit(cursor),
+      F4: () => cursor?.kind === "file" && void openFile(cursor),
       F5: () => void pane.refresh(),
       Escape: () => (pane.selection = emptySelection()),
     };
+    if (event.altKey) {
+      const moves: Record<string, () => void> = {
+        ArrowLeft: () => travel("back"),
+        ArrowRight: () => travel("forward"),
+        ArrowUp: goUp,
+      };
+      const move = moves[event.key];
+      if (!move) return;
+      event.preventDefault();
+      return move();
+    }
     const isSelectAll = event.key.toLowerCase() === "a" && (event.ctrlKey || event.metaKey);
     const action = isSelectAll
       ? () => (pane.selection = { ...pane.selection, names: new Set(names) })
@@ -262,59 +280,77 @@
 
 <section class={side} data-pane={side}>
   <header>
-    <h2><Icon name={side === "local" ? "computer" : "server"} /><span class="ellipsis">{label}</span></h2>
-    {#if side === "local" && app.roots.length > 1}
-      <select
-        class="drive"
-        aria-label={t("files.drive")}
-        value={app.roots.find((root) => pane.path.toUpperCase().startsWith(root))}
-        onchange={(event) => pane.load(event.currentTarget.value)}
-      >
-        {#each app.roots as root (root)}<option value={root}>{root.slice(0, 2)}</option>{/each}
-      </select>
-    {/if}
-    <form class="grow" onsubmit={submitPath}>
-      <input
-        class="input mono"
-        name="path"
-        value={pane.path}
-        disabled={!usable}
-        aria-label={t("files.path", { name: label })}
-        spellcheck="false"
-      />
-    </form>
-    {#if side === "remote"}
-      {const followLabel = $derived(t(tab.shellDirectory ? "files.follow" : "files.followUnavailable"))}
+    <div class="title">
+      <h2><Icon name={side === "local" ? "computer" : "server"} /><span class="ellipsis">{label}</span></h2>
+      {#if side === "remote"}
+        {const followLabel = $derived(t(tab.shellDirectory ? "files.follow" : "files.followUnavailable"))}
+        <button
+          class="icon-button"
+          aria-pressed={tab.follow}
+          aria-label={followLabel}
+          title={followLabel}
+          disabled={!tab.shellDirectory}
+          onclick={() => (tab.follow = !tab.follow)}><Icon name="link" /></button
+        >
+      {/if}
       <button
         class="icon-button"
-        aria-pressed={tab.follow}
-        aria-label={followLabel}
-        title={followLabel}
-        disabled={!tab.shellDirectory}
-        onclick={() => (tab.follow = !tab.follow)}><Icon name="link" /></button
+        aria-label={t("files.newFolder")}
+        title={t("files.newFolder")}
+        disabled={!usable || !pane.listing}
+        onclick={createFolder}><Icon name="folderPlus" /></button
       >
-    {/if}
-    <button
-      class="icon-button"
-      aria-label={t("files.newFolder")}
-      title={t("files.newFolder")}
-      disabled={!usable || !pane.listing}
-      onclick={createFolder}><Icon name="folderPlus" /></button
-    >
-    <button
-      class="icon-button"
-      aria-label={t("files.up")}
-      title={t("files.up")}
-      disabled={!usable || !pane.listing?.parent}
-      onclick={goUp}><Icon name="up" /></button
-    >
-    <button
-      class="icon-button"
-      aria-label={t("files.refresh")}
-      title={t("files.refresh")}
-      disabled={!usable}
-      onclick={pane.refresh}><Icon name="refresh" /></button
-    >
+    </div>
+    <div class="places">
+      <button
+        class="icon-button"
+        aria-label={t("files.back")}
+        title={t("files.back")}
+        disabled={!usable || pane.back.length === 0}
+        onclick={() => travel("back")}><Icon name="left" /></button
+      >
+      <button
+        class="icon-button"
+        aria-label={t("files.forward")}
+        title={t("files.forward")}
+        disabled={!usable || pane.forward.length === 0}
+        onclick={() => travel("forward")}><Icon name="right" /></button
+      >
+      <button
+        class="icon-button"
+        aria-label={t("files.up")}
+        title={t("files.up")}
+        disabled={!usable || !pane.listing?.parent}
+        onclick={goUp}><Icon name="up" /></button
+      >
+      <button
+        class="icon-button"
+        aria-label={t("files.refresh")}
+        title={t("files.refresh")}
+        disabled={!usable}
+        onclick={pane.refresh}><Icon name="refresh" /></button
+      >
+      {#if side === "local" && app.roots.length > 1}
+        <select
+          class="drive"
+          aria-label={t("files.drive")}
+          value={app.roots.find((root) => pane.path.toUpperCase().startsWith(root))}
+          onchange={(event) => pane.load(event.currentTarget.value)}
+        >
+          {#each app.roots as root (root)}<option value={root}>{root.slice(0, 2)}</option>{/each}
+        </select>
+      {/if}
+      <form class="grow" onsubmit={submitPath}>
+        <input
+          class="input mono"
+          name="path"
+          value={pane.path}
+          disabled={!usable}
+          aria-label={t("files.path", { name: label })}
+          spellcheck="false"
+        />
+      </form>
+    </div>
   </header>
 
   <div class="columns row">
@@ -452,18 +488,26 @@
   }
 
   header {
+    display: grid;
+    gap: 4px;
+    padding: 5px 6px 6px;
+  }
+
+  .title,
+  .places {
     display: flex;
     align-items: center;
     gap: 3px;
-    padding: 6px 6px 6px 12px;
+    min-width: 0;
   }
 
   h2 {
     display: flex;
     align-items: center;
     gap: 6px;
-    max-width: 140px;
-    margin-right: 5px;
+    flex: 1;
+    min-width: 0;
+    padding-left: 6px;
     color: var(--accent);
     font-size: 13px;
     font-weight: 600;
@@ -613,7 +657,7 @@
 
   .drop {
     position: absolute;
-    inset: 42px 5px 33px;
+    inset: 76px 5px 33px;
     display: grid;
     place-content: center;
     justify-items: center;
@@ -659,19 +703,6 @@
   }
 
   @container (width < 400px) {
-    header {
-      flex-wrap: wrap;
-    }
-
-    h2 {
-      flex: 1;
-    }
-
-    header form {
-      flex-basis: 100%;
-      order: 1;
-    }
-
     .modified {
       display: none;
     }

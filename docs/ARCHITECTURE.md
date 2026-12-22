@@ -15,7 +15,7 @@ network: everything goes through the commands in `src-tauri/src/commands`.
 A session is two SSH connections to the same server:
 
 - One for the shell, and for the commands of agents.
-- One for files, with a channel to browse and another one for transfers.
+- One for files, with a channel to browse and others for transfers.
 
 A large transfer therefore never delays what you type, and listings stay quick.
 
@@ -32,8 +32,18 @@ that prints without end therefore fills neither the memory nor the way of Ctrl+C
 
 A transfer first makes a plan: the list of folders and files. Each file is written under a
 temporary name and renamed when it is complete. If a transfer is paused or fails, it
-continues where it was, as long as the source has not changed. Many requests are sent
+continues from the last point that is known to be written, as long as the source has not
+changed. Up to a few megabytes for each channel may have to be sent again. Many requests are sent
 without waiting for their answers, which is what makes SFTP fast on distant servers.
+
+Distance is what usually limits the speed: a server lets only a few megabytes wait in each
+channel, and every question takes a round trip. That is why a transfer uses several
+channels, opened the first time they are needed, and a large upload is divided among them.
+To see the effect without a distant server, add the delay on this computer:
+
+```sh
+cargo run --release -p muelle-core --example distant_server -- 200
+```
 
 ## Dragging out
 

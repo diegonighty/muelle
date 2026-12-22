@@ -1,7 +1,7 @@
 <script lang="ts">
   import { describe } from "../lib/errors";
   import { t } from "../lib/i18n.svelte";
-  import { type SessionTab, app, selectedSources, transfer } from "../lib/state.svelte";
+  import { type SessionTab, app } from "../lib/state.svelte";
   import FilePane from "./FilePane.svelte";
   import Icon from "./Icon.svelte";
   import TerminalPane from "./TerminalPane.svelte";
@@ -14,8 +14,6 @@
   let area = $state<HTMLElement>();
   const appearance = $derived(app.settings.appearance);
   const stacked = $derived(appearance.layout === "stacked");
-  const uploads = $derived(selectedSources(tab.local));
-  const downloads = $derived(selectedSources(tab.remote));
 
   // The terminal comes first when stacked and last when side by side.
   const tracks = $derived(
@@ -95,26 +93,6 @@
     ></div>
     <div class="files" hidden={appearance.view === "terminal"}>
       <FilePane {tab} side="local" />
-      <div class="transfer">
-        <button
-          class="upload"
-          disabled={!tab.session || uploads.length === 0}
-          aria-label={t("files.uploadSelection", { path: tab.remote.path })}
-          title={t("files.uploadSelection", { path: tab.remote.path })}
-          onclick={() => transfer(tab, "upload", uploads)}
-        >
-          <Icon name="right" />
-        </button>
-        <button
-          class="download"
-          disabled={!tab.session || downloads.length === 0}
-          aria-label={t("files.downloadSelection", { path: tab.local.path })}
-          title={t("files.downloadSelection", { path: tab.local.path })}
-          onclick={() => transfer(tab, "download", downloads)}
-        >
-          <Icon name="left" />
-        </button>
-      </div>
       <FilePane {tab} side="remote" />
     </div>
   </div>
@@ -228,37 +206,10 @@
 
   .files {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .transfer {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    border-inline: 1px solid var(--line);
-  }
-
-  .transfer button {
-    width: 30px;
-    height: 38px;
-    padding: 0;
-    background: var(--raised);
-  }
-
-  .upload:not(:disabled) {
-    background: var(--remote);
-    color: var(--on-accent);
-  }
-
-  .download:not(:disabled) {
-    background: var(--local);
-    color: var(--on-accent);
-  }
-
-  .transfer button:hover:not(:disabled) {
-    background: var(--text);
-    color: var(--ground);
+  .files > :global(:last-child) {
+    border-left: 1px solid var(--line);
   }
 </style>

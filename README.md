@@ -12,11 +12,12 @@ has used the window much yet.
 
 - **Terminal and files together.** Your computer on one side, the server on the other and
   the shell above or next to them. Resize them, or show only one.
-- **Easy transfers.** Drag files between the panes or from the file explorer, double-click
-  them, or use the arrow buttons. Whole folders work too.
+- **Easy transfers.** Drag files between the panes or from the file explorer. Whole folders
+  work too.
 - **Drag files out.** On Windows, drop files and folders of the server straight into the file
   explorer. They are copied from there, without a temporary download.
-- **Edit in place.** Open a remote file in your own editor. Each time you save, it is uploaded.
+- **Edit in place.** Double-click a remote file to open it in your own editor. Each time you
+  save, it is uploaded.
 - **Works with Cloudflare One and Tailscale SSH.** Connect without a password or a key when
   the network already knows who you are.
 - **Updates itself.** On Windows, new versions are one click away, and their signature is

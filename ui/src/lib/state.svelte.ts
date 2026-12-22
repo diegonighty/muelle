@@ -36,6 +36,10 @@ export class Pane {
   /** Names that were not in this folder a moment ago. */
   fresh = $state.raw<ReadonlySet<string>>(new Set());
 
+  /** Folders visited before and after this one, nearest last. */
+  back = $state.raw<readonly string[]>([]);
+  forward = $state.raw<readonly string[]>([]);
+
   #request = 0;
   #freshTimer: ReturnType<typeof setTimeout> | undefined;
   #refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,7 +55,7 @@ export class Pane {
     return this.listing?.path ?? this.fallback();
   }
 
-  async load(path: string) {
+  async load(path: string, way: "new" | "back" | "forward" = "new") {
     const place = this.place();
     if (place === undefined) return;
     const request = ++this.#request;
@@ -61,6 +65,7 @@ export class Pane {
       // A newer request makes this answer obsolete.
       if (request !== this.#request) return;
       const sameFolder = listing.path === this.listing?.path;
+      if (!sameFolder && this.listing) this.#remember(this.listing.path, way);
       this.#highlight(sameFolder ? this.listing : null, listing);
       this.listing = listing;
       this.error = null;
@@ -72,11 +77,27 @@ export class Pane {
     }
   }
 
+  /** Returns to the previous folder, or undoes that. */
+  async travel(way: "back" | "forward") {
+    const path = this[way].at(-1);
+    if (path !== undefined) await this.load(path, way);
+  }
+
   refresh = () => this.load(this.path);
 
   refreshSoon() {
     clearTimeout(this.#refreshTimer);
     this.#refreshTimer = setTimeout(this.refresh, REFRESH_DELAY_MS);
+  }
+
+  #remember(left: string, way: "new" | "back" | "forward") {
+    if (way === "back") {
+      this.back = this.back.slice(0, -1);
+      this.forward = [...this.forward, left];
+    } else {
+      this.back = [...this.back, left];
+      this.forward = way === "forward" ? this.forward.slice(0, -1) : [];
+    }
   }
 
   #highlight(before: Listing | null, after: Listing) {

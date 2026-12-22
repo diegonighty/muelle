@@ -113,8 +113,11 @@ pub struct Connection {
 pub struct Transfers {
     /// Queue items running at the same time.
     pub parallel_jobs: usize,
-    /// Files transferred at the same time inside one folder.
-    pub parallel_files: usize,
+    /// SFTP channels that share the work. Each one can only have so much data on
+    /// its way, so several are faster on distant servers.
+    pub channels: usize,
+    /// Files of a folder transferred at the same time by each channel.
+    pub files_per_channel: usize,
     /// SFTP requests sent without waiting for an answer, per file.
     pub requests_in_flight: usize,
     /// Size of each SFTP request.
@@ -175,6 +178,14 @@ pub struct Agent {
     pub max_output_bytes: usize,
 }
 
+impl Transfers {
+    /// Bytes a channel sends without waiting for an answer.
+    #[must_use]
+    pub fn window(&self) -> u64 {
+        u64::from(self.request_bytes).saturating_mul(self.requests_in_flight as u64)
+    }
+}
+
 impl Settings {
     /// Returns the built-in defaults.
     pub fn defaults() -> Result<Self> {
@@ -225,8 +236,12 @@ impl Settings {
                 "transfers.parallelJobs",
             ),
             (
-                (1..=32).contains(&self.transfers.parallel_files),
-                "transfers.parallelFiles",
+                (1..=32).contains(&self.transfers.channels),
+                "transfers.channels",
+            ),
+            (
+                (1..=32).contains(&self.transfers.files_per_channel),
+                "transfers.filesPerChannel",
             ),
             (
                 (1..=512).contains(&self.transfers.requests_in_flight),

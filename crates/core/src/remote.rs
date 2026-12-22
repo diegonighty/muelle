@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
-use futures::{StreamExt, TryStreamExt, stream};
+use futures::{StreamExt, TryStreamExt, future::join_all, stream};
 use russh_sftp::{
     client::{Config, SftpSession, fs::Metadata},
     protocol::StatusCode,
 };
+use tokio::sync::OnceCell;
 
 use crate::{
     Error, Result,
@@ -27,27 +28,66 @@ const SUBSYSTEM: &str = "sftp";
 pub struct RemoteFs {
     pub(crate) sftp: Arc<SftpSession>,
     // Dropping the connection would close the channel.
-    _connection: Arc<Connection>,
+    connection: Arc<Connection>,
+    settings: Arc<Transfers>,
+    /// More channels like this one, opened the first time they are needed.
+    others: Arc<OnceCell<Vec<Arc<SftpSession>>>>,
+}
+
+async fn open_channel(connection: &Connection, settings: &Transfers) -> Result<SftpSession> {
+    let channel = connection.channel_open_session().await?;
+    channel.request_subsystem(true, SUBSYSTEM).await?;
+    let config = Config {
+        max_concurrent_reads: settings.requests_in_flight,
+        max_concurrent_writes: settings.requests_in_flight,
+        max_write_packet_len: settings.request_bytes,
+        request_timeout_secs: settings.request_timeout_secs,
+        ..Config::default()
+    };
+    let sftp = SftpSession::new_with_config(channel.into_stream(), config)
+        .await
+        .map_err(|error| Error::from_sftp(error, SUBSYSTEM))?;
+    Ok(sftp)
 }
 
 impl RemoteFs {
     pub(crate) async fn open(connection: Arc<Connection>, settings: &Transfers) -> Result<Self> {
-        let channel = connection.channel_open_session().await?;
-        channel.request_subsystem(true, SUBSYSTEM).await?;
-        let config = Config {
-            max_concurrent_reads: settings.requests_in_flight,
-            max_concurrent_writes: settings.requests_in_flight,
-            max_write_packet_len: settings.request_bytes,
-            request_timeout_secs: settings.request_timeout_secs,
-            ..Config::default()
-        };
-        let sftp = SftpSession::new_with_config(channel.into_stream(), config)
-            .await
-            .map_err(|error| Error::from_sftp(error, SUBSYSTEM))?;
         Ok(Self {
-            sftp: Arc::new(sftp),
-            _connection: connection,
+            sftp: Arc::new(open_channel(&connection, settings).await?),
+            connection,
+            settings: Arc::new(settings.clone()),
+            others: Arc::default(),
         })
+    }
+
+    /// Returns this channel and the others that share the work with it.
+    pub(crate) async fn channels(&self) -> Vec<Self> {
+        let others = self.others.get_or_init(|| async {
+            let opening =
+                (1..self.settings.channels).map(|_| open_channel(&self.connection, &self.settings));
+            join_all(opening)
+                .await
+                .into_iter()
+                // Servers limit how many there may be. Fewer are only slower.
+                .filter_map(|channel| {
+                    channel
+                        .inspect_err(|error| tracing::debug!(%error, "one channel less"))
+                        .ok()
+                })
+                .map(Arc::new)
+                .collect()
+        });
+        let others = others.await;
+        // They share one connection, so an answer may have to wait for the others.
+        let patience = self.settings.request_timeout_secs * (others.len() as u64 + 1);
+        for sftp in std::iter::once(&self.sftp).chain(others) {
+            sftp.set_timeout(patience);
+        }
+        let others = others.iter().map(|sftp| Self {
+            sftp: Arc::clone(sftp),
+            ..self.clone()
+        });
+        std::iter::once(self.clone()).chain(others).collect()
     }
 
     /// Lists a directory. An empty path means the home directory.
