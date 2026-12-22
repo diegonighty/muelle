@@ -27,7 +27,8 @@ skipped when copying and never followed when deleting. Deleting on this computer
 recycle bin. Deleting on a server is permanent.
 
 **Editing.** Remote files always open in a text editor, and never in the program associated
-with them, which could run them. Choosing another program in the settings is up to you. The
+with them, which could run them. Only files of this computer can be opened with another
+program, and only after you pick it. Choosing another program in the settings is up to you. The
 copies are in a folder that only your user can read.
 
 **Dragging out.** The names in dragged folders go through the same checks as in a download.
@@ -35,6 +36,13 @@ Programs that receive files can read only those that were dropped on them.
 
 **Interface.** It has a strict content security policy, loads nothing from the network and
 can only call the commands of the application.
+
+**Updates.** An update is installed only when you ask for it, and only if it is signed with
+the key whose public half is in `src-tauri/tauri.conf.json`. Looking for updates asks GitHub
+for a file, and sends nothing about you or your servers. It can be turned off in the settings.
+
+**No password.** This option sends the user name and no credential. It works only if the
+server, or a proxy in front of it, lets you in for another reason.
 
 **AI agents.** They are off by default, and each server has to be made available. Requests
 arrive through a pipe or socket that other users cannot use and the network cannot reach.

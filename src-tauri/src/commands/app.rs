@@ -6,7 +6,7 @@ use muelle_core::{Error, Result, local, profile::Profile, settings::Settings};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
-use crate::state::AppState;
+use crate::{commands::updates, state::AppState};
 
 /// Everything the interface needs to draw its first frame.
 #[derive(Serialize)]
@@ -21,6 +21,10 @@ pub struct Bootstrap {
     agent_log: PathBuf,
     /// Whether files can be dragged to other programs.
     drag_out: bool,
+    /// Whether the system can list programs and ask for one.
+    open_with: bool,
+    /// Whether there are updates for this system.
+    updates: bool,
 }
 
 #[tauri::command(async)]
@@ -32,7 +36,9 @@ pub fn bootstrap(state: State<'_, AppState>) -> Result<Bootstrap> {
         version: env!("CARGO_PKG_VERSION"),
         executable: std::env::current_exe().map_err(|error| Error::Io(error.to_string()))?,
         agent_log: state.agents.audit_path(),
-        drag_out: muelle_dragout::SUPPORTED,
+        drag_out: muelle_shell::SUPPORTED,
+        open_with: muelle_shell::SUPPORTED,
+        updates: updates::SUPPORTED,
     })
 }
 

@@ -124,6 +124,7 @@ enum Credentials<'a> {
     Key(Arc<PrivateKey>),
     Password(&'a Secret),
     Agent(Option<&'a str>),
+    None,
 }
 
 impl<'a> Credentials<'a> {
@@ -138,13 +139,14 @@ impl<'a> Credentials<'a> {
                 .map(Self::Password)
                 .ok_or(Error::SecretRequired(SecretKind::Password)),
             Auth::Agent => Ok(Self::Agent(settings.agent_path.as_deref())),
+            Auth::None => Ok(Self::None),
         }
     }
 
     async fn authenticate(self, connection: &mut Connection, username: &str) -> Result<()> {
         let rejection = match &self {
             Self::Password(_) => Error::SecretRejected(SecretKind::Password),
-            Self::Key(_) | Self::Agent(_) => Error::AuthRejected,
+            Self::Key(_) | Self::Agent(_) | Self::None => Error::AuthRejected,
         };
         let accepted = match self {
             Self::Key(key) => {
@@ -158,6 +160,7 @@ impl<'a> Credentials<'a> {
                 authenticate_password(connection, username, password).await?
             }
             Self::Agent(path) => authenticate_agent(connection, username, path).await?,
+            Self::None => connection.authenticate_none(username).await?.success(),
         };
         if accepted { Ok(()) } else { Err(rejection) }
     }

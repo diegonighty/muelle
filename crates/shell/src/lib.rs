@@ -1,4 +1,7 @@
-//! Dragging files out of a window, to the file explorer or to other programs.
+//! What Muelle needs from the shell of the system.
+//!
+//! It drags files out of a window, to the file explorer or to other programs,
+//! and finds the programs that can open a file.
 //!
 //! The files do not need to exist on this computer: their contents are read
 //! from a [`Source`] once they are dropped somewhere.
@@ -7,7 +10,7 @@
 
 use std::{
     io::{self, Read, Seek},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::Arc,
     time::SystemTime,
 };
@@ -15,7 +18,7 @@ use std::{
 #[cfg(windows)]
 mod windows;
 
-/// Whether this system can drag files out.
+/// Whether this system can do what this crate offers.
 pub const SUPPORTED: bool = cfg!(windows);
 
 /// Identifies the window the drag starts from.
@@ -60,6 +63,39 @@ pub trait Source: Send + Sync + 'static {
 
     /// Opens a file, given its position in the list.
     fn open(&self, index: usize) -> io::Result<Box<dyn Contents>>;
+}
+
+/// An installed program that can open some kind of file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Program {
+    /// Name to show.
+    pub name: String,
+    /// Its executable.
+    pub path: PathBuf,
+    /// Whether the system suggests it for that kind of file.
+    pub recommended: bool,
+    /// Its icon, as a BMP image.
+    pub icon: Option<Vec<u8>>,
+}
+
+/// Lists the programs that can open files with an extension, such as `.txt`.
+/// The suggested ones come first.
+#[cfg_attr(not(windows), expect(unused_variables))]
+pub fn programs_for(extension: &str) -> io::Result<Vec<Program>> {
+    #[cfg(windows)]
+    return windows::programs::programs_for(extension);
+    #[cfg(not(windows))]
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// Asks the user which program should open a file, and opens it. Blocks until
+/// the user answers.
+#[cfg_attr(not(windows), expect(unused_variables))]
+pub fn open_with(window: Window, file: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    return windows::programs::open_with(window, file);
+    #[cfg(not(windows))]
+    Err(io::ErrorKind::Unsupported.into())
 }
 
 /// How a drag ended.

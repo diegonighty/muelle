@@ -11,16 +11,18 @@ rust-version.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+base64 = "0.22"
 dirs = "7.0.0"
 humantime = "2.4.0"
 muelle-core.workspace = true
-muelle-dragout.workspace = true
+muelle-shell.workspace = true
 rmcp = { version = "3.17.0", default-features = false, features = ["server", "macros", "transport-io"] }
 schemars = "1.2.3"
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 tempfile = "3"
 tokio.workspace = true
 tracing.workspace = true

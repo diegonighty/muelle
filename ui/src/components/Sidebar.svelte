@@ -2,6 +2,7 @@
   import type { Profile } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
   import { SessionTab, app } from "../lib/state.svelte";
+  import { updates } from "../lib/updates.svelte";
   import Icon from "./Icon.svelte";
 
   let query = $state("");
@@ -69,6 +70,22 @@
       {#if query}<p class="muted">{t("servers.noMatch", { query })}</p>{/if}
     {/each}
   </div>
+
+  {#if updates.version}
+    <button
+      class="update enter"
+      disabled={updates.status === "installing"}
+      onclick={() => updates.install()}
+    >
+      {#if updates.status === "installing"}
+        <span>{t("update.downloading", { percent: Math.round(updates.progress * 100) })}</span>
+        <span class="bar" style:transform="scaleX({updates.progress})"></span>
+      {:else}
+        <span>{t("update.available", { version: updates.version })}</span>
+        <strong>{t("update.install")}</strong>
+      {/if}
+    </button>
+  {/if}
 
   <div class="actions">
     <button class="button grow" onclick={() => app.openForm(null)}>
@@ -202,6 +219,35 @@
 
   p {
     padding: 12px 8px;
+  }
+
+  .update {
+    position: relative;
+    justify-content: space-between;
+    padding: 8px 10px;
+    overflow: hidden;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    text-align: left;
+  }
+
+  /* It shows the progress, so it has to stay legible. */
+  .update:disabled {
+    opacity: 1;
+  }
+
+  .update strong {
+    color: var(--remote);
+    font-weight: 600;
+  }
+
+  .bar {
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--remote);
+    transform-origin: left;
+    transition: transform var(--quick);
   }
 
   .actions {

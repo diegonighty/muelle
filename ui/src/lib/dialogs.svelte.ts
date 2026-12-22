@@ -1,4 +1,4 @@
-import { type AgentQuestion, type AppError, type HostKey, asError } from "./api";
+import { type AgentQuestion, type AppError, type HostKey, type Program, asError } from "./api";
 import { describe } from "./errors";
 import { t } from "./i18n.svelte";
 
@@ -12,6 +12,8 @@ export type Dialog =
       alternative?: string;
     }
   | { kind: "prompt"; title: string; label: string; value: string; confirm: string }
+  /** Answers with the path of a program, empty for the one of the system. */
+  | { kind: "program"; title: string; programs: Program[]; selected: string }
   | { kind: "secret"; title: string; rejected: boolean }
   | { kind: "hostKey"; hostKey: HostKey }
   | { kind: "agent"; question: AgentQuestion }

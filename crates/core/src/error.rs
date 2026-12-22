@@ -89,6 +89,9 @@ pub enum Error {
     /// None of the known text editors is installed.
     #[error("no text editor was found")]
     NoEditor,
+    /// A new version could not be found, verified or installed.
+    #[error("could not update: {0}")]
+    Update(String),
     /// The operation was cancelled.
     #[error("cancelled")]
     Cancelled,
@@ -121,6 +124,7 @@ impl Error {
             Self::SecretStore(_) => "secretStore",
             Self::TooLarge(_) => "tooLarge",
             Self::NoEditor => "noEditor",
+            Self::Update(_) => "update",
             Self::Cancelled => "cancelled",
         }
     }

@@ -15,6 +15,7 @@ import {
 import { dialogs, reportError } from "./dialogs.svelte";
 import { setLanguage, t, tn } from "./i18n.svelte";
 import { joinPath } from "./paths";
+import { updates } from "./updates.svelte";
 import { type Selection, emptySelection } from "./selection";
 
 export type Side = "local" | "remote";
@@ -233,6 +234,10 @@ class App {
   executable = $state("");
   agentLog = $state("");
   dragOut = $state(false);
+  /** Whether the system can list programs and ask for one. */
+  openWith = $state(false);
+  /** Whether there are updates for this system. */
+  updates = $state(false);
   tabs = $state.raw<Tab[]>([]);
   activeId = $state<string | null>(null);
   transfers = new SvelteMap<string, Transfer>();
@@ -251,12 +256,17 @@ class App {
     this.executable = data.executable;
     this.agentLog = data.agentLog;
     this.dragOut = data.dragOut;
+    this.openWith = data.openWith;
+    this.updates = data.updates;
     setLanguage(data.settings.general.language);
     await api.onAgentRequest((question) => void this.#decide(question));
     await api.onAgentRequestEnded((id) => dialogs.withdraw(id));
     await api.onDragOutFailed(reportError);
     await api.onEditNotice((notice) => void this.#explain(notice));
     await api.onTransfer((transfer) => this.#track(transfer));
+    if (data.updates && data.settings.updates.checkAutomatically) {
+      void updates.check({ quiet: true });
+    }
   }
 
   async #explain({ id, kind, name, server }: EditNotice) {

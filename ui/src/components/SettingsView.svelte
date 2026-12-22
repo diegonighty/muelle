@@ -1,9 +1,10 @@
 <script lang="ts">
   import { open } from "@tauri-apps/plugin-dialog";
   import { api } from "../lib/api";
-  import { reportError } from "../lib/dialogs.svelte";
+  import { dialogs, reportError } from "../lib/dialogs.svelte";
   import { languageName, languages, t } from "../lib/i18n.svelte";
   import { type SettingsTab, app } from "../lib/state.svelte";
+  import { updates } from "../lib/updates.svelte";
   import { THEMES } from "../lib/themes";
 
   let { tab: _tab }: { tab: SettingsTab } = $props();
@@ -17,11 +18,25 @@
 
   async function chooseEditor() {
     try {
-      const program = await open({ multiple: false, directory: false });
-      if (program) {
-        draft.editing.editor = program;
-        saved = false;
+      let editor: string | null = null;
+      let browse = !app.openWith;
+      if (app.openWith) {
+        const answer = await dialogs.ask({
+          kind: "program",
+          title: t("programs.title"),
+          programs: await api.listEditors(),
+          selected: draft.editing.editor ?? "",
+        });
+        if (!answer) return;
+        browse = answer.action === "alternative";
+        editor = answer.text || null;
       }
+      if (browse) {
+        editor = await open({ multiple: false, directory: false });
+        if (!editor) return;
+      }
+      draft.editing.editor = editor;
+      saved = false;
     } catch (error) {
       reportError(error);
     }
@@ -117,7 +132,7 @@
           }
           spellcheck="false"
         />
-        <button type="button" class="button" onclick={chooseEditor}>{t("form.browse")}</button>
+        <button type="button" class="button" onclick={chooseEditor}>{t("settings.editor.choose")}</button>
       </span>
       <small class="muted">{t("settings.editor.hint")}</small>
     </label>
@@ -134,6 +149,13 @@
       <input type="checkbox" bind:checked={draft.transfers.preserveTimes} />
       {t("settings.preserveTimes")}
     </label>
+
+    {#if app.updates}
+      <label class="check">
+        <input type="checkbox" bind:checked={draft.updates.checkAutomatically} />
+        {t("settings.updates")}
+      </label>
+    {/if}
 
     <fieldset>
       <legend>{t("settings.agents")}</legend>
@@ -164,7 +186,22 @@
       <button class="button primary">{t("settings.save")}</button>
       <span role="status">{saved ? t("settings.saved") : ""}</span>
     </div>
-    <p class="muted">{t("settings.version", { version: app.version })}</p>
+    <div class="version">
+      <span class="muted">{t("settings.version", { version: app.version })}</span>
+      {#if app.updates}
+        <button
+          type="button"
+          class="button"
+          disabled={updates.status === "checking" || updates.status === "installing"}
+          onclick={() => (updates.version ? updates.install() : updates.check({ quiet: false }))}
+        >
+          {updates.version
+            ? t("update.title", { version: updates.version })
+            : t(updates.status === "checking" ? "update.checking" : "update.check")}
+        </button>
+        <span role="status">{updates.status === "current" ? t("update.current") : ""}</span>
+      {/if}
+    </div>
   </form>
 </div>
 
@@ -232,7 +269,8 @@
     user-select: text;
   }
 
-  .actions {
+  .actions,
+  .version {
     display: flex;
     align-items: center;
     gap: 12px;

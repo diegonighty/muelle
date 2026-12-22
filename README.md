@@ -17,6 +17,10 @@ has used the window much yet.
 - **Drag files out.** On Windows, drop files and folders of the server straight into the file
   explorer. They are copied from there, without a temporary download.
 - **Edit in place.** Open a remote file in your own editor. Each time you save, it is uploaded.
+- **Works with Cloudflare One and Tailscale SSH.** Connect without a password or a key when
+  the network already knows who you are.
+- **Updates itself.** On Windows, new versions are one click away, and their signature is
+  verified before installing them.
 - **A transfer queue you can trust.** Pause, resume, retry and cancel. Files get their
   final name only once they are complete.
 - **Follows your shell.** The remote pane can go wherever you `cd`, if your shell reports
@@ -33,7 +37,8 @@ has used the window much yet.
 - Passwords and passphrases are kept only in the credential store of the operating system,
   and only if you ask for it.
 - File names sent by a server are checked, so it cannot write outside the folder you chose.
-- There is no telemetry. Muelle connects only to your servers.
+- There is no telemetry. Muelle connects to your servers, and to GitHub to look for new
+  versions, which you can turn off.
 
 [SECURITY.md](SECURITY.md) explains the design and how to report a problem.
 

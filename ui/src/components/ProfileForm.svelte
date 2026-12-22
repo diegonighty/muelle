@@ -28,7 +28,7 @@
   });
   const groups = $derived([...new Set(app.profiles.map((profile) => profile.group))].sort());
   const accesses = ["off", "ask", "lowRisk", "always"] as const;
-  const methods = ["key", "password", "agent"] as const;
+  const methods = ["key", "password", "agent", "none"] as const;
 
   function toProfile(): Profile {
     const host = form.host.trim();
@@ -154,7 +154,7 @@
         </label>
       {:else}
         <p class="muted">
-          {t(form.method === "password" ? "form.auth.passwordHint" : "form.auth.agentHint")}
+          {t(`form.auth.${form.method}Hint`)}
         </p>
       {/if}
     </fieldset>

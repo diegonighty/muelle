@@ -20,6 +20,9 @@ pub enum Auth {
     Password,
     /// The keys held by the SSH agent.
     Agent,
+    /// Nothing: the network already knows who the user is, as in Cloudflare One
+    /// or Tailscale SSH.
+    None,
 }
 
 /// What AI agents may do on a server.

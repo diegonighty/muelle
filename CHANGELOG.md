@@ -5,6 +5,16 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- Connecting without a password or a key, for networks that already know who the user is,
+  such as Cloudflare One or Tailscale SSH
+- Opening the files of this computer in the text editor or, on Windows, in any program
+- Choosing the text editor among the programs that Windows suggests
+- Updating from the application itself, on Windows. Version 0.1.0 has to be updated by hand
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
@@ -18,5 +28,6 @@ follow [Semantic Versioning](https://semver.org).
 - Smooth movement when dragging, changing folders and rearranging the window
 - True black and slate themes, in English and Spanish
 
-[Unreleased]: https://github.com/diegonighty/muelle/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/diegonighty/muelle/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/diegonighty/muelle/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/diegonighty/muelle/releases/tag/v0.1.0

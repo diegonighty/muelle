@@ -18,7 +18,7 @@ use muelle_core::{
 use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 
-use crate::{agent::broker::Broker, editing::Edits};
+use crate::{agent::broker::Broker, commands::updates::Updates, editing::Edits};
 
 /// Overrides the configuration directory, for portable setups and tests.
 const CONFIG_DIRECTORY_VARIABLE: &str = "MUELLE_CONFIG_DIR";
@@ -49,6 +49,7 @@ pub struct AppState {
     pub transfers: TransferQueue,
     pub agents: Broker,
     pub editing: Edits,
+    pub updates: Updates,
     settings_store: SettingsStore,
     settings: Mutex<Settings>,
     sessions: Mutex<HashMap<Uuid, Arc<Connected>>>,
@@ -71,6 +72,7 @@ impl AppState {
             transfers,
             agents: Broker::new(directory),
             editing: Edits::default(),
+            updates: Updates::default(),
             settings_store,
             settings: Mutex::new(settings),
             sessions: Mutex::default(),
@@ -106,7 +108,7 @@ impl AppState {
 
     /// Reads the secret of a profile from the credential store.
     pub async fn saved_secret(&self, profile: &Profile) -> Result<Option<Secret>> {
-        if profile.auth == Auth::Agent {
+        if matches!(profile.auth, Auth::Agent | Auth::None) {
             return Ok(None);
         }
         let secrets = self.secrets.clone();

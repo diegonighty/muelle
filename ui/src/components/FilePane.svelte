@@ -87,13 +87,17 @@
   }
 
   async function edit(entry: Entry) {
-    if (!tab.session || !pane.listing) return;
+    if (place === undefined || !pane.listing) return;
     try {
-      await api.editFile(tab.session, joinPath(pane.listing.path, entry.name));
+      await api.editFile(place, joinPath(pane.listing.path, entry.name));
     } catch (error) {
       // Cancelling the download in the queue is not a problem to report.
       if (asError(error).code !== "cancelled") reportError(error);
     }
+  }
+
+  function openWith(entry: Entry) {
+    if (pane.listing) api.openWith(joinPath(pane.listing.path, entry.name)).catch(reportError);
   }
 
   function goUp() {
@@ -132,8 +136,11 @@
     if (only?.kind === "directory") {
       items.push({ label: t("files.open"), run: () => activate(only) });
     }
-    if (side === "remote" && only?.kind === "file") {
+    if (only?.kind === "file") {
       items.push({ label: t("files.edit"), run: () => void edit(only) });
+      if (side === "local" && app.openWith) {
+        items.push({ label: t("files.openWith"), run: () => openWith(only) });
+      }
     }
     if (chosen.length > 0) {
       items.push({
@@ -233,7 +240,7 @@
       Backspace: goUp,
       Delete: () => void remove(),
       F2: () => cursor && void rename(cursor.name),
-      F4: () => cursor?.kind === "file" && side === "remote" && void edit(cursor),
+      F4: () => cursor?.kind === "file" && void edit(cursor),
       F5: () => void pane.refresh(),
       Escape: () => (pane.selection = emptySelection()),
     };

@@ -39,6 +39,17 @@ shell.
 `cargo test -p muelle-core --test openssh -- --ignored` runs against a real server. The
 variables it needs are described in the file.
 
+## Release
+
+1. Change the version in `Cargo.toml` and `package.json`, and describe it in `CHANGELOG.md`.
+2. On Windows, run `npm run release`. It needs the private key that signs updates, in
+   `~/.tauri/muelle.key` or in `TAURI_SIGNING_PRIVATE_KEY`.
+3. Publish a release named `v` and the version, with the three files from
+   `target/publish`. Without `latest.json`, nobody is offered the update.
+
+Whoever has the private key can update every copy of Muelle, so it never goes in the
+repository. If it is lost, the copies already installed cannot be updated.
+
 ## Conventions
 
 - Nothing configurable is written in the code: defaults go in

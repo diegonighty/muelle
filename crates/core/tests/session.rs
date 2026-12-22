@@ -6,7 +6,9 @@ mod common;
 
 use std::{path::Path, sync::atomic::Ordering, time::Duration};
 
-use common::{FLOOD, FLOOD_BYTES, Options, PASSWORD, TestServer, USERNAME, random_key};
+use common::{
+    FLOOD, FLOOD_BYTES, KNOWN_USERNAME, Options, PASSWORD, TestServer, USERNAME, random_key,
+};
 use muelle_core::{
     Error,
     exec::Limits,
@@ -47,13 +49,22 @@ impl Fixture {
     }
 
     async fn connect(&self, auth: Auth, secret: Option<&str>) -> Result<Session, Error> {
+        self.connect_as(USERNAME, auth, secret).await
+    }
+
+    async fn connect_as(
+        &self,
+        username: &str,
+        auth: Auth,
+        secret: Option<&str>,
+    ) -> Result<Session, Error> {
         let profile = Profile {
             id: Uuid::new_v4(),
             name: "test".into(),
             group: String::new(),
             host: self.server.address.ip().to_string(),
             port: self.server.address.port(),
-            username: USERNAME.into(),
+            username: username.into(),
             auth,
             local_directory: None,
             remote_directory: None,
@@ -145,6 +156,22 @@ async fn missing_password_should_be_requested() {
     fixture.trust_server().await;
     let result = fixture.connect(Auth::Password, None).await;
     assert_eq!(result.err().unwrap().code(), "secretRequired");
+}
+
+#[tokio::test]
+async fn known_user_should_not_need_credentials() {
+    let fixture = Fixture::new(Options::default()).await;
+    fixture.trust_server().await;
+    let result = fixture.connect_as(KNOWN_USERNAME, Auth::None, None).await;
+    assert!(result.is_ok());
+}
+
+#[tokio::test]
+async fn unknown_user_should_be_rejected_without_credentials() {
+    let fixture = Fixture::new(Options::default()).await;
+    fixture.trust_server().await;
+    let result = fixture.connect(Auth::None, None).await;
+    assert_eq!(result.err().unwrap().code(), "authRejected");
 }
 
 #[tokio::test]

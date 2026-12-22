@@ -27,8 +27,18 @@ pub struct Settings {
     pub transfers: Transfers,
     /// Remote files opened in a local editor.
     pub editing: Editing,
+    /// New versions of the application.
+    pub updates: Updates,
     /// Access for AI agents.
     pub agent: Agent,
+}
+
+/// New versions of the application.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Updates {
+    /// Look for a new version when the application starts.
+    pub check_automatically: bool,
 }
 
 /// Language and general behavior.

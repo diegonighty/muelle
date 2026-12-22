@@ -4,7 +4,7 @@
 ui/              Interface: Svelte, TypeScript and xterm.js
 src-tauri/       Desktop shell: windows, commands and the agent server
 crates/core/     Engine: SSH, SFTP, transfers and settings
-crates/dragout/  Dragging files out of the window. The only crate with unsafe code
+crates/shell/    Dragging files out and choosing programs. The only crate with unsafe code
 ```
 
 The engine knows nothing about windows. The interface has no access to the disk or the
@@ -57,6 +57,12 @@ the file on the server with the ones it had.
 Only transforms and opacity are animated, in `ui/src/lib/motion.ts` and `app.css`.
 Rearranging the panes uses view transitions: the terminal changes its size once, and the
 browser slides a picture of it.
+
+## Updates
+
+`src-tauri/src/commands/updates.rs` reads `latest.json` from the latest release on GitHub. If
+the version there is newer, the interface offers it. The installer is downloaded, its
+signature verified, and then it replaces the program and opens it again.
 
 ## Agents
 

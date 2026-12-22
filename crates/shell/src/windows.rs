@@ -6,6 +6,7 @@
 //! reads from threads of its own and no window ever waits for the network.
 
 mod data;
+pub(crate) mod programs;
 
 use std::{
     io,
@@ -95,7 +96,7 @@ fn in_multithreaded_apartment<T: Send>(
 fn join<T>(result: thread::Result<windows::core::Result<T>>) -> io::Result<T> {
     match result {
         Ok(result) => result.map_err(io::Error::from),
-        Err(_) => Err(io::Error::other("the drag stopped unexpectedly")),
+        Err(_) => Err(io::Error::other("the shell stopped unexpectedly")),
     }
 }
 

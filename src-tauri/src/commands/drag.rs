@@ -12,7 +12,7 @@ use muelle_core::{
     export::{Exported, ExportedFile},
     remote::RemoteFs,
 };
-use muelle_dragout::{Contents, Item, Kind, Outcome, Source, Window};
+use muelle_shell::{Contents, Item, Kind, Outcome, Source};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use tokio::{
@@ -21,7 +21,10 @@ use tokio::{
 };
 use uuid::Uuid;
 
-use crate::state::{AppState, blocking};
+use crate::{
+    commands::window_handle,
+    state::{AppState, blocking},
+};
 
 /// Tells the interface why files that were dragged out could not be read.
 const FAILED_EVENT: &str = "drag-out-failed";
@@ -45,7 +48,7 @@ pub async fn drag_out(
     session: Option<Uuid>,
     paths: Vec<String>,
 ) -> Result<DragEnd> {
-    let window = handle(&window)?;
+    let window = window_handle(&window)?;
     let source = match session {
         Some(session) => {
             let files = state.session(session)?.session.files().await?;
@@ -61,10 +64,10 @@ pub async fn drag_out(
     };
     let outcome = blocking(move || {
         if let Some(source) = source {
-            muelle_dragout::drag_source(window, source)
+            muelle_shell::drag_source(window, source)
         } else {
             let paths = paths.into_iter().map(PathBuf::from).collect();
-            muelle_dragout::drag_files(window, paths)
+            muelle_shell::drag_files(window, paths)
         }
         .map_err(|error| Error::Io(error.to_string()))
     })
@@ -80,22 +83,7 @@ pub async fn drag_out(
 /// another window is in front, as it keeps receiving the pointer while dragging.
 #[tauri::command(async)]
 pub fn has_pointer(window: tauri::Window) -> Result<bool> {
-    Ok(muelle_dragout::has_pointer(handle(&window)?))
-}
-
-#[cfg(windows)]
-fn handle(window: &tauri::Window) -> Result<Window> {
-    let handle = window
-        .hwnd()
-        .map_err(|error| Error::Io(error.to_string()))?;
-    Ok(Window(handle.0 as isize))
-}
-
-#[cfg(not(windows))]
-fn handle(_: &tauri::Window) -> Result<Window> {
-    Err(Error::Io(
-        io::Error::from(io::ErrorKind::Unsupported).to_string(),
-    ))
+    Ok(muelle_shell::has_pointer(window_handle(&window)?))
 }
 
 /// Files of a server, read while the other program copies them.

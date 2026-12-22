@@ -329,7 +329,7 @@ async fn upload(app: &AppHandle, state: &AppState, edit: &Edit, saved: Stamp) ->
 }
 
 /// Starts the editor chosen by the user, or the first one of the system.
-fn launch(settings: &Editing, file: &Path) -> Result<()> {
+pub fn launch(settings: &Editing, file: &Path) -> Result<()> {
     if let Some(editor) = &settings.editor {
         return start(&command_for(editor), file)
             .map_err(|error| Error::from_io(&error, editor.as_ref()));

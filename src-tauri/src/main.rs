@@ -33,6 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let state = AppState::new(app.handle())?;
             let agents = state.settings().agent.enabled;
@@ -61,6 +62,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::drag::has_pointer,
             commands::editing::edit_file,
             commands::editing::answer_edit,
+            commands::editing::open_with,
+            commands::editing::list_editors,
             commands::files::list_directory,
             commands::files::create_directory,
             commands::files::rename_entry,
@@ -70,6 +73,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::transfers::resume_transfer,
             commands::transfers::cancel_transfer,
             commands::transfers::clear_finished_transfers,
+            commands::updates::check_update,
+            commands::updates::install_update,
         ])
         .build(context)?
         .run(|app, event| {

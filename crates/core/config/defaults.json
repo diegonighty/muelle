@@ -49,6 +49,9 @@
     "watchIntervalMs": 700,
     "maxFileBytes": 104857600
   },
+  "updates": {
+    "checkAutomatically": true
+  },
   "agent": {
     "enabled": false,
     "approvalTimeoutSecs": 300,

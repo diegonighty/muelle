@@ -38,6 +38,8 @@ use tokio::{
 
 pub const USERNAME: &str = "tester";
 pub const PASSWORD: &str = "correct horse";
+/// Gets in without credentials, as behind a network that knows its users.
+pub const KNOWN_USERNAME: &str = "known";
 /// Runs a shell that prints its prompt, and reports its folder, to standard output.
 const INTERACTIVE_SHELL: &str = r#"
 export PS1='\[\e[32m\]tester@web-01\[\e[0m\]:\[\e[34m\]\w\[\e[0m\]$ '
@@ -126,6 +128,15 @@ struct Client {
 
 impl Handler for Client {
     type Error = russh::Error;
+
+    async fn auth_none(&mut self, user: &str) -> Result<Auth, Self::Error> {
+        self.attempts.fetch_add(1, Ordering::SeqCst);
+        Ok(if user == KNOWN_USERNAME {
+            Auth::Accept
+        } else {
+            Auth::reject()
+        })
+    }
 
     async fn auth_password(&mut self, user: &str, password: &str) -> Result<Auth, Self::Error> {
         self.attempts.fetch_add(1, Ordering::SeqCst);

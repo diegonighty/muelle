@@ -77,10 +77,16 @@ Muelle is closed. The file only needs the values you want to change. All default
 
 | Setting | Meaning |
 | --- | --- |
-| `editor` | Program that opens remote files. It has to be a graphical one |
+| `editor` | Text editor for the files of both sides. It has to be a graphical one |
 | `systemEditors` | What to try, in order, when `editor` is empty |
 | `watchIntervalMs` | Time between checks for saved changes |
 | `maxFileBytes` | Largest file that can be opened |
+
+### `updates`
+
+| Setting | Meaning |
+| --- | --- |
+| `checkAutomatically` | Look for a new version when Muelle starts |
 
 ### `agent`
 
@@ -90,6 +96,20 @@ Muelle is closed. The file only needs the values you want to change. All default
 | `approvalTimeoutSecs` | Time you have to answer. Silence is a no |
 | `commandTimeoutSecs`, `maxCommandTimeoutSecs` | Time a command may run, by default and at most |
 | `maxOutputBytes` | Output returned to the agent, for each stream |
+
+## Cloudflare One and Tailscale SSH
+
+Both can let you in because the network knows who you are. Connect this computer to the
+network first, use the address of the server there, and choose **No password** as the
+authentication.
+
+In Cloudflare One this is called Access for Infrastructure. If `ssh user@address` works in a
+terminal without asking for anything, it works in Muelle too.
+
+## Opening files of this computer
+
+**Edit** in the menu of a file, or F4, opens it in the text editor. **Open with…**, on
+Windows, asks which program to use. Double-clicking a file uploads it.
 
 ## Editing remote files
 

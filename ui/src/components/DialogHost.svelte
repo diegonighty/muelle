@@ -3,7 +3,7 @@
   import { revealHidden } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { linger } from "../lib/motion";
-  import type { HostKey } from "../lib/api";
+  import type { HostKey, Program } from "../lib/api";
   import Icon from "./Icon.svelte";
 
   /** Longer than the exit in the styles below. */
@@ -60,6 +60,19 @@
   </dl>
 {/snippet}
 
+{#snippet choice(program: Program, selected: string)}
+  <button
+    type="button"
+    class="program"
+    aria-pressed={program.path === selected}
+    title={program.path}
+    onclick={() => finish({ action: "confirm", text: program.path, remember })}
+  >
+    {#if program.icon}<img src={program.icon} alt="" />{:else}<Icon name="edit" />{/if}
+    <span class="ellipsis">{program.name}</span>
+  </button>
+{/snippet}
+
 {#if pending && dialog}
   {#key pending.id}
     <dialog
@@ -113,6 +126,23 @@
               {@attach selectStem}
             />
           </label>
+        {:else if dialog.kind === "program"}
+          {const suggested = $derived(dialog.programs.filter((program) => program.recommended))}
+          {const others = $derived(dialog.programs.filter((program) => !program.recommended))}
+          <div class="programs">
+            <h3>{t("programs.suggested")}</h3>
+            {@render choice(
+              { name: t("settings.editor.system"), path: "", recommended: true, icon: null },
+              dialog.selected,
+            )}
+            {#each suggested as program (program.path)}
+              {@render choice(program, dialog.selected)}
+            {/each}
+            {#if others.length > 0}<h3>{t("programs.more")}</h3>{/if}
+            {#each others as program (program.path)}
+              {@render choice(program, dialog.selected)}
+            {/each}
+          </div>
         {:else if dialog.kind === "secret"}
           {#if dialog.rejected}
             <p class="rejected"><Icon name="warning" />{t("secret.rejected")}</p>
@@ -144,7 +174,9 @@
           {#if dialog.kind === "agent" && dialog.question.request.action === "runCommand"}
             <button class="button" value="alternative">{t("agent.always")}</button>
           {/if}
-          {#if dialog.kind !== "message"}
+          {#if dialog.kind === "program"}
+            <button class="button" value="alternative">{t("programs.browse")}</button>
+          {:else if dialog.kind !== "message"}
             <button
               class="button {dialog.kind === 'confirm' && dialog.danger ? 'danger' : 'primary'}"
               value="confirm"
@@ -254,6 +286,37 @@
   label {
     display: grid;
     gap: 6px;
+  }
+
+  .programs {
+    display: grid;
+    max-height: 50vh;
+    overflow-y: auto;
+  }
+
+  h3 {
+    padding: 8px 10px 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .program {
+    justify-content: flex-start;
+    gap: 12px;
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  .program[aria-pressed="true"] {
+    background: var(--raised);
+  }
+
+  .program img,
+  .program :global(svg) {
+    flex: none;
+    width: 24px;
+    height: 24px;
   }
 
   .check {

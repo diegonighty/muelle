@@ -45,6 +45,7 @@ export interface Settings {
     watchIntervalMs: number;
     maxFileBytes: number;
   };
+  updates: { checkAutomatically: boolean };
   agent: {
     enabled: boolean;
     approvalTimeoutSecs: number;
@@ -54,7 +55,7 @@ export interface Settings {
   };
 }
 
-export type Auth = { method: "key"; path: string } | { method: "password" } | { method: "agent" };
+export type Auth = { method: "key"; path: string } | { method: "password" | "agent" | "none" };
 
 export type AgentAccess = "off" | "ask" | "lowRisk" | "always";
 
@@ -138,6 +139,25 @@ export interface Bootstrap {
   agentLog: string;
   /** Whether files can be dragged to other programs. */
   dragOut: boolean;
+  /** Whether the system can list programs and ask for one. */
+  openWith: boolean;
+  /** Whether there are updates for this system. */
+  updates: boolean;
+}
+
+/** Bytes of an update. The total may not be known. */
+export interface UpdateProgress {
+  downloaded: number;
+  total: number | null;
+}
+
+/** A program that may be chosen as the editor. */
+export interface Program {
+  name: string;
+  path: string;
+  /** Whether the system suggests it. */
+  recommended: boolean;
+  icon: string | null;
 }
 
 /** Something to know about a remote file that is open in an editor. */
@@ -227,10 +247,18 @@ export const api = {
   onDragOutFailed: (handle: (error: AppError) => void) =>
     listen<AppError>("drag-out-failed", ({ payload }) => handle(payload)),
 
-  editFile: (session: string, path: string) => invoke<void>("edit_file", { session, path }),
+  editFile: (session: Place, path: string) => invoke<void>("edit_file", { session, path }),
+  openWith: (path: string) => invoke<void>("open_with", { path }),
+  listEditors: () => invoke<Program[]>("list_editors"),
   answerEdit: (id: string, replace: boolean) => invoke<void>("answer_edit", { id, replace }),
   onEditNotice: (handle: (notice: EditNotice) => void) =>
     listen<EditNotice>("edit-notice", ({ payload }) => handle(payload)),
+
+  /** Returns the newer version, if there is one. */
+  checkUpdate: () => invoke<string | null>("check_update"),
+  /** Only returns if it fails: otherwise Muelle closes and opens again. */
+  installUpdate: (handle: (progress: UpdateProgress) => void) =>
+    invoke<void>("install_update", { onProgress: new Channel<UpdateProgress>(handle) }),
 
   answerAgent: (id: string, allow: boolean) => invoke<void>("answer_agent", { id, allow }),
   onAgentRequest: (handle: (question: AgentQuestion) => void) =>
