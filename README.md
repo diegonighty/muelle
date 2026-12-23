@@ -2,7 +2,7 @@
 
 An SSH terminal and a two-pane SFTP file manager in one window, at the same time.
 
-![The terminal of a server above its files, next to the files of this computer](docs/screenshot.png)
+![The terminals of two servers side by side, above the files of this computer and of one of them](docs/screenshot.png)
 
 Muelle is a small desktop application written in Rust. It is an early version: it is
 tested on Windows, and built and tested automatically on macOS and Linux, where nobody
