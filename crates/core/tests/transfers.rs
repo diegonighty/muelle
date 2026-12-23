@@ -77,6 +77,7 @@ impl Fixture {
             remote_directory: None,
             agent_access: AgentAccess::Off,
             agent_commands: Vec::new(),
+            agent_follows_terminal: false,
         };
         let connect = || {
             let secret = Secret::new(PASSWORD.to_owned());

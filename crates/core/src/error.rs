@@ -92,6 +92,12 @@ pub enum Error {
     /// A new version could not be found, verified or installed.
     #[error("could not update: {0}")]
     Update(String),
+    /// The terminal is running a program, or its user changed.
+    #[error("the terminal is busy, or its user changed")]
+    TerminalBusy,
+    /// The server does not say who is using the terminal.
+    #[error("could not find out who is using the terminal")]
+    TerminalUnknown,
     /// The operation was cancelled.
     #[error("cancelled")]
     Cancelled,
@@ -125,6 +131,8 @@ impl Error {
             Self::TooLarge(_) => "tooLarge",
             Self::NoEditor => "noEditor",
             Self::Update(_) => "update",
+            Self::TerminalBusy => "terminalBusy",
+            Self::TerminalUnknown => "terminalUnknown",
             Self::Cancelled => "cancelled",
         }
     }

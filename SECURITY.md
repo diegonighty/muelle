@@ -47,6 +47,8 @@ server, or a proxy in front of it, lets you in for another reason.
 **AI agents.** They are off by default, and each server has to be made available. Requests
 arrive through a pipe or socket that other users cannot use and the network cannot reach.
 Questions show invisible characters, so that a command cannot pretend to be another one.
+They act as the user of the connection, unless you choose, for each server, that they follow the
+user of your terminal, which may be root.
 [docs/AGENTS.md](docs/AGENTS.md) describes the permissions and their limits.
 
 ## Out of scope

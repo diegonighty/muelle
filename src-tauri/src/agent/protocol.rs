@@ -140,6 +140,7 @@ mod tests {
             remote_directory: None,
             agent_access: access,
             agent_commands: vec!["./deploy.sh".to_owned()],
+            agent_follows_terminal: false,
         })
     }
 

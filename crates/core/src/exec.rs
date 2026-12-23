@@ -96,14 +96,14 @@ async fn collect(channel: &mut Channel<Msg>, limit: usize) -> Result<Output> {
     })
 }
 
-struct Capture {
+pub(crate) struct Capture {
     bytes: Vec<u8>,
     limit: usize,
-    truncated: bool,
+    pub(crate) truncated: bool,
 }
 
 impl Capture {
-    fn new(limit: usize) -> Self {
+    pub(crate) fn new(limit: usize) -> Self {
         Self {
             bytes: Vec::new(),
             limit,
@@ -111,13 +111,13 @@ impl Capture {
         }
     }
 
-    fn push(&mut self, data: &[u8]) {
+    pub(crate) fn push(&mut self, data: &[u8]) {
         let room = self.limit - self.bytes.len();
         self.truncated |= data.len() > room;
         self.bytes.extend_from_slice(&data[..data.len().min(room)]);
     }
 
-    fn into_text(self) -> String {
+    pub(crate) fn into_text(self) -> String {
         String::from_utf8_lossy(&self.bytes).into_owned()
     }
 }

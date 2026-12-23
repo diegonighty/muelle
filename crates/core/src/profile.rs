@@ -72,6 +72,10 @@ pub struct Profile {
     /// Commands agents may run without asking, compared literally.
     #[serde(default)]
     pub agent_commands: Vec<String>,
+    /// Let agents act as whoever is using the terminal the user has open, such as
+    /// root after `su`.
+    #[serde(default)]
+    pub agent_follows_terminal: bool,
 }
 
 impl Profile {
@@ -170,6 +174,7 @@ mod tests {
             remote_directory: None,
             agent_access: AgentAccess::Off,
             agent_commands: Vec::new(),
+            agent_follows_terminal: false,
         }
     }
 

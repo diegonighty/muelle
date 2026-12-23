@@ -49,6 +49,27 @@ user or the authentication of a connection forgets all of them.
 
 If you do not answer, it counts as a no.
 
+## Acting as root
+
+Commands run as the user of the connection, even if you become root in the terminal. **Act as
+the user of my terminal**, in the options of a connection, changes that. It is off by default
+and dangerous:
+
+- If you change user in an open terminal of that server, with `su` or `sudo -i`, commands are
+  typed in that terminal and run as that user. You see them there, and Ctrl+C stops them.
+- The mode of the server still decides what needs you. Commands that you always allow run as
+  that user too. With **Always allow**, agents are root without asking.
+- The question says which user it will be. If the user changes before you answer, nothing runs.
+- To take root back, leave that shell or close the tab. Muelle never knows the password.
+
+Nothing is typed while the terminal runs a program, such as an editor or a password question:
+the agent is told to wait. Files are still listed and copied as the user of the connection.
+
+It needs Linux with `ps` from procps, and an SSH server that runs the terminal and the commands
+of a connection under the same process, like OpenSSH. Tailscale SSH does not. Terminals
+inside `tmux`, `screen` or another `ssh` are not followed. The output and the errors of a
+command come together. A command that ignores Ctrl+C keeps running after its time limit.
+
 ## What to keep in mind
 
 - The output of a server can contain text written by others, meant to trick the agent.

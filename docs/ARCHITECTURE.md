@@ -85,6 +85,11 @@ decisions: it forwards each request over its own connection, and closing the con
 cancels the request. The application checks the permissions, asks the user, does the work
 and records it. See `src-tauri/src/agent`.
 
+A command normally has its own SSH channel. If the user allows acting as the user of the
+terminal, `crates/core/src/terminal/account.rs` finds out from the list of processes who
+would receive the keystrokes, and `typist.rs` types the command and reads its output between
+two invisible marks.
+
 ## Errors
 
 Every error has a stable code. The interface uses it to show a translated explanation, and

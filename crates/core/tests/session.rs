@@ -70,6 +70,7 @@ impl Fixture {
             remote_directory: None,
             agent_access: AgentAccess::Off,
             agent_commands: Vec::new(),
+            agent_follows_terminal: false,
         };
         let secret = secret.map(|secret| Secret::new(secret.to_owned()));
         Session::connect(profile, secret, self.settings.clone()).await

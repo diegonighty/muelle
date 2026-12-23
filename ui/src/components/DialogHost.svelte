@@ -91,7 +91,7 @@
           <p>{t("hostKey.body", { host: dialog.hostKey.host })}</p>
           {@render fingerprint(dialog.hostKey)}
         {:else if dialog.kind === "agent"}
-          {const { server, request } = $derived(dialog.question)}
+          {const { server, request, account } = $derived(dialog.question)}
           <h2 id="dialog-title">{t(`agent.${request.action}`, { server })}</h2>
           <!-- Focused instead of a button: this may appear while the user types,
                and a stray key must not answer. -->
@@ -103,6 +103,9 @@
             )}</pre>
           {#if request.action !== "runCommand" && request.overwrite}
             <p>{t("agent.overwrite")}</p>
+          {/if}
+          {#if account}
+            <p class="rejected"><Icon name="warning" />{t("agent.account", { account })}</p>
           {/if}
           <p class="muted">{t("agent.hint")}</p>
         {:else}

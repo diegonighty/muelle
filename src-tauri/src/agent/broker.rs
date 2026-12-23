@@ -12,6 +12,10 @@ use muelle_core::{
     exec::Limits,
     profile::{AgentAccess, Profile},
     session::Session,
+    terminal::{
+        Typist,
+        account::{Account, Occupant},
+    },
     transfer::{Direction, State},
 };
 use serde::Serialize;
@@ -27,7 +31,7 @@ use uuid::Uuid;
 use super::{
     audit::{Audit, Event},
     channel::{Listener, Stream},
-    protocol::{Copy, MAX_REQUEST_BYTES, Permission, Reply, Request},
+    protocol::{Copy, MAX_REQUEST_BYTES, Permission, Reply, Request, RunCommand},
 };
 use crate::state::{AppState, Connected, lock};
 
@@ -46,6 +50,15 @@ struct Question<'a> {
     profile: Uuid,
     server: &'a str,
     request: &'a Request,
+    /// Who it would run as, if not the user of the connection.
+    account: Option<&'a str>,
+}
+
+/// A terminal of the user where someone else, such as root, is in charge.
+struct Elevated {
+    connected: Arc<Connected>,
+    typist: Typist,
+    account: Account,
 }
 
 /// Questions that are waiting for an answer.
@@ -161,6 +174,8 @@ impl Agent {
         };
         check(request)?;
         let profile = self.find(name)?;
+        let elevated = self.elevated(&profile, request).await?;
+        let account = elevated.as_ref().map(|it| it.account.name.as_str());
         let id = Uuid::new_v4();
         let mut unfinished = Unfinished {
             agent: self,
@@ -170,7 +185,7 @@ impl Agent {
         };
         let permission = match request.granted_by(&profile) {
             Some(permission) => permission,
-            None if self.ask(id, &profile, request).await => Permission::User,
+            None if self.ask(id, &profile, request, account).await => Permission::User,
             None => {
                 unfinished.armed = false;
                 self.record(id, Event::Denied, request, None)?;
@@ -178,8 +193,14 @@ impl Agent {
             }
         };
         // Nothing runs unless it can be recorded.
-        self.record(id, Event::Started(permission), request, None)?;
-        let outcome = self.perform(&profile, request).await;
+        let detail = account.map(|name| format!("typed in the terminal, as {name}"));
+        self.record(id, Event::Started(permission), request, detail.as_deref())?;
+        let outcome = match (&elevated, request) {
+            (Some(elevated), Request::RunCommand(command)) => {
+                self.perform_typed(&profile, elevated, command).await
+            }
+            _ => self.perform(&profile, request).await,
+        };
         unfinished.armed = false;
         match &outcome {
             Ok(_) => self.record(id, Event::Completed, request, None)?,
@@ -214,7 +235,13 @@ impl Agent {
         let servers: Vec<_> = self
             .available()?
             .into_iter()
-            .map(|profile| json!({ "name": profile.name, "group": profile.group }))
+            .map(|profile| {
+                json!({
+                    "name": profile.name,
+                    "group": profile.group,
+                    "followsTerminal": profile.agent_follows_terminal,
+                })
+            })
             .collect();
         Ok(json!({ "servers": servers }))
     }
@@ -236,7 +263,13 @@ impl Agent {
     }
 
     /// Asks the user, and takes silence as a no.
-    async fn ask(&self, id: Uuid, profile: &Profile, request: &Request) -> bool {
+    async fn ask(
+        &self,
+        id: Uuid,
+        profile: &Profile,
+        request: &Request,
+        account: Option<&str>,
+    ) -> bool {
         let (answer, answered) = oneshot::channel();
         lock(&self.pending).insert(id, answer);
         let _question = OpenQuestion { agent: self, id };
@@ -245,6 +278,7 @@ impl Agent {
             profile: profile.id,
             server: &profile.name,
             request,
+            account,
         };
         if let Err(error) = self.app.emit(REQUEST_EVENT, question) {
             tracing::error!(%error, "could not ask the user");
@@ -257,6 +291,76 @@ impl Agent {
         tokio::time::timeout(Duration::from_secs(patience), answered)
             .await
             .is_ok_and(|answer| answer.unwrap_or(false))
+    }
+
+    /// Finds the terminal where a command has to be typed to run as whoever the
+    /// user became there. Without one, commands run as the user of the connection.
+    async fn elevated(
+        &self,
+        profile: &Profile,
+        request: &Request,
+    ) -> Result<Option<Elevated>, String> {
+        if !profile.agent_follows_terminal || !matches!(request, Request::RunCommand(_)) {
+            return Ok(None);
+        }
+        let mut busy = false;
+        for connected in self.state().sessions_of(profile) {
+            let Ok(typist) = connected.with_terminal(|terminal| Ok(terminal.typist())) else {
+                continue;
+            };
+            match connected.session.occupant(&typist).await {
+                Ok(Occupant::Other(account)) => {
+                    return Ok(Some(Elevated {
+                        connected,
+                        typist,
+                        account,
+                    }));
+                }
+                Ok(Occupant::Busy) => busy = true,
+                // A tab that lost its connection has no one in charge.
+                Ok(Occupant::Login) | Err(Error::Disconnected) => {}
+                Err(error) => return Err(explain_terminal(profile, &error)),
+            }
+        }
+        if busy {
+            return Err(explain_terminal(profile, &Error::TerminalBusy));
+        }
+        Ok(None)
+    }
+
+    async fn perform_typed(
+        &self,
+        profile: &Profile,
+        elevated: &Elevated,
+        request: &RunCommand,
+    ) -> Outcome {
+        let output = elevated
+            .connected
+            .session
+            .run_typed(
+                &elevated.typist,
+                &elevated.account,
+                &request.command,
+                self.limits(request),
+            )
+            .await
+            .map_err(|error| explain_terminal(profile, &error))?;
+        let mut value = json!(output);
+        value["user"] = json!(elevated.account.name);
+        Ok(value)
+    }
+
+    fn limits(&self, request: &RunCommand) -> Limits {
+        let settings = self.state().settings().agent;
+        Limits {
+            timeout: Duration::from_secs(
+                request
+                    .timeout_secs
+                    .unwrap_or(settings.command_timeout_secs)
+                    .min(settings.max_command_timeout_secs),
+            ),
+            max_output_bytes: settings.max_output_bytes,
+        }
     }
 
     async fn perform(&self, profile: &Profile, request: &Request) -> Outcome {
@@ -274,23 +378,11 @@ impl Agent {
                     .map(|list| json!(list)),
                 Err(error) => Err(error),
             },
-            Request::RunCommand(request) => {
-                let settings = self.state().settings().agent;
-                let limits = Limits {
-                    timeout: Duration::from_secs(
-                        request
-                            .timeout_secs
-                            .unwrap_or(settings.command_timeout_secs)
-                            .min(settings.max_command_timeout_secs),
-                    ),
-                    max_output_bytes: settings.max_output_bytes,
-                };
-                connected
-                    .session
-                    .run(&request.command, limits)
-                    .await
-                    .map(|output| json!(output))
-            }
+            Request::RunCommand(request) => connected
+                .session
+                .run(&request.command, self.limits(request))
+                .await
+                .map(|output| json!(output)),
             Request::Upload(copy) => self.copy(&connected, Direction::Upload, copy).await,
             Request::Download(copy) => self.copy(&connected, Direction::Download, copy).await,
         };
@@ -366,6 +458,23 @@ fn explain_connection(profile: &Profile, error: &Error) -> String {
             profile.name
         ),
         _ => format!("Could not connect to {:?}: {error}", profile.name),
+    }
+}
+
+fn explain_terminal(profile: &Profile, error: &Error) -> String {
+    match error {
+        Error::TerminalBusy => format!(
+            "The terminal of the user on {:?} is running a program, or its user changed. Ask the \
+             user to leave it waiting for a command, then try again.",
+            profile.name
+        ),
+        Error::TerminalUnknown => format!(
+            "Muelle could not find out who is using the terminal on {:?}. The server needs the \
+             ps program of procps. Without it, the user has to turn off acting as the user of \
+             the terminal, by editing the connection in Muelle.",
+            profile.name
+        ),
+        _ => error.to_string(),
     }
 }
 

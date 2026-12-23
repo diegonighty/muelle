@@ -6,6 +6,8 @@
 //! - `MUELLE_TEST_USER`: account to use
 //! - `MUELLE_TEST_KEY`: private key accepted by the server, without a passphrase
 //! - `MUELLE_TEST_KNOWN_HOSTS`: file with the key of the server
+//!
+//! The account has to be able to use `sudo` without a password.
 
 #![allow(
     clippy::unwrap_used,
@@ -21,7 +23,10 @@ use muelle_core::{
     profile::{AgentAccess, Auth, Profile},
     session::Session,
     settings::Settings,
-    terminal::{Event, Size},
+    terminal::{
+        Event, Size, Terminal,
+        account::{Account, Occupant},
+    },
     transfer::{Direction, Request, State, TransferQueue},
 };
 use tokio::{
@@ -57,6 +62,7 @@ async fn connect() -> Session {
         remote_directory: None,
         agent_access: AgentAccess::Off,
         agent_commands: Vec::new(),
+        agent_follows_terminal: false,
     };
     Session::connect(profile, None, settings).await.unwrap()
 }
@@ -162,4 +168,117 @@ async fn files_should_survive_a_round_trip() {
 
     println!("upload {upload:.0} MB/s, download {download:.0} MB/s");
     assert!(fs::read(&source).unwrap() == contents, "contents differ");
+}
+
+/// Opens a terminal, types something in it and waits until its user changes.
+async fn terminal_as_root(session: &Session, become_root: &str) -> (Terminal, Account) {
+    let (sender, mut events) = mpsc::unbounded_channel();
+    let size = Size {
+        columns: 80,
+        rows: 24,
+    };
+    let terminal = session
+        .open_terminal(size, move |event| {
+            let _ = sender.send(event);
+        })
+        .await
+        .unwrap();
+    // The credit of the terminal is enough for what these tests print.
+    tokio::spawn(async move { while events.recv().await.is_some() {} });
+    let typist = terminal.typist();
+    assert_eq!(session.occupant(&typist).await.unwrap(), Occupant::Login);
+    terminal
+        .write(format!("{become_root}\r").into_bytes())
+        .unwrap();
+    let account = timeout(PATIENCE, async {
+        loop {
+            if let Occupant::Other(account) = session.occupant(&typist).await.unwrap() {
+                break account;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(account.uid, 0);
+    (terminal, account)
+}
+
+#[tokio::test]
+#[ignore = "needs a real server"]
+async fn typed_commands_should_run_as_the_user_of_the_terminal() {
+    let session = connect().await;
+    let login = run(&session, "id -u").await.stdout;
+    for become_root in ["sudo su -", "sudo -i", "sudo su", "sudo -i sh"] {
+        let (terminal, root) = terminal_as_root(&session, become_root).await;
+        // Something half-written must not become part of the command.
+        terminal.write(b"echo unfinished 'quote".to_vec()).unwrap();
+        let typist = terminal.typist();
+        let command = "id -u; pwd; echo \"it's\t!! é\" >&2\nprintf '%s' \"$HOME\"; exit 7";
+        let (first, second) = tokio::join!(
+            session.run_typed(&typist, &root, command, LIMITS),
+            session.run_typed(&typist, &root, "seq 20000 | tail -n 1", LIMITS),
+        );
+        let first = first.unwrap();
+        assert_eq!(first.stdout, "0\n/root\nit's\t!! é\n/root", "{become_root}");
+        assert_eq!(first.exit_status, Some(7));
+        assert_eq!(second.unwrap().stdout, "20000\n");
+        // Without the terminal, nothing changes.
+        assert_eq!(run(&session, "id -u").await.stdout, login);
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs a real server"]
+async fn typed_commands_should_stop_when_they_time_out() {
+    let session = connect().await;
+    let (terminal, root) = terminal_as_root(&session, "sudo su -").await;
+    let typist = terminal.typist();
+    let limits = Limits {
+        timeout: Duration::from_millis(500),
+        ..LIMITS
+    };
+    let slow = session.run_typed(&typist, &root, "sleep 98.1234", limits);
+    assert_eq!(slow.await.unwrap_err().code(), "timeout");
+    let next = session.run_typed(&typist, &root, "pgrep -fc 'sleep 98[.]1234'", LIMITS);
+    assert_eq!(next.await.unwrap().stdout.trim(), "0");
+}
+
+#[tokio::test]
+#[ignore = "needs a real server"]
+async fn typed_commands_should_notice_the_keyboard_interrupt() {
+    let session = connect().await;
+    let (terminal, root) = terminal_as_root(&session, "sudo su -").await;
+    let typist = terminal.typist();
+    let (output, ()) = tokio::join!(
+        session.run_typed(&typist, &root, "echo begun; sleep 50", LIMITS),
+        async {
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            terminal.write(b"\x03".to_vec()).unwrap();
+        }
+    );
+    assert_eq!(output.unwrap().exit_status, Some(130));
+}
+
+#[tokio::test]
+#[ignore = "needs a real server"]
+async fn nothing_should_be_typed_in_other_programs_or_users() {
+    let session = connect().await;
+    let (terminal, root) = terminal_as_root(&session, "sudo su -").await;
+    let typist = terminal.typist();
+    terminal.write(b"cat > /tmp/typed\r".to_vec()).unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(session.occupant(&typist).await.unwrap(), Occupant::Busy);
+    let refused = session.run_typed(&typist, &root, "true", LIMITS).await;
+    assert_eq!(refused.unwrap_err().code(), "terminalBusy");
+    terminal.write(b"\x04".to_vec()).unwrap();
+    let command = "wc -c < /tmp/typed; rm /tmp/typed";
+    let typed = session.run_typed(&typist, &root, command, LIMITS).await;
+    assert_eq!(typed.unwrap().stdout.trim(), "0");
+
+    terminal.write(b"exit\r".to_vec()).unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let refused = session.run_typed(&typist, &root, "true", LIMITS).await;
+    assert_eq!(refused.unwrap_err().code(), "terminalBusy");
+    assert_eq!(session.occupant(&typist).await.unwrap(), Occupant::Login);
 }

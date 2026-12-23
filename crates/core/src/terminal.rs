@@ -1,10 +1,16 @@
 //! Interactive shells.
 
+pub mod account;
+mod typist;
+
 use std::sync::Arc;
 
 use russh::{ChannelMsg, ChannelReadHalf, ChannelWriteHalf, client::Msg};
 use tokio::sync::{Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
+
+pub use typist::Typist;
+use typist::{Tap, feed_tap, set_tap};
 
 use crate::{Error, Result, settings::Terminal as TerminalSettings, ssh::Connection};
 
@@ -29,6 +35,7 @@ pub enum Event {
     },
 }
 
+#[derive(Debug)]
 enum Input {
     Data(Vec<u8>),
     Resize(Size),
@@ -40,6 +47,8 @@ pub struct Terminal {
     input: mpsc::UnboundedSender<Input>,
     credit: Arc<Semaphore>,
     closed: CancellationToken,
+    tap: Tap,
+    turn: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Terminal {
@@ -67,6 +76,7 @@ impl Terminal {
         let (input, inputs) = mpsc::unbounded_channel();
         let credit = Arc::new(Semaphore::new(settings.flow_control_bytes as usize));
         let closed = CancellationToken::new();
+        let tap = Tap::default();
 
         // Reading and writing are independent so that Ctrl+C still gets through
         // while a flood of output is waiting to be drawn.
@@ -75,18 +85,31 @@ impl Terminal {
             reader,
             Arc::clone(&credit),
             closed.clone(),
+            Arc::clone(&tap),
             on_event,
         ));
         Ok(Self {
             input,
             credit,
             closed,
+            tap,
+            turn: Arc::default(),
         })
     }
 
     /// Sends keystrokes to the shell.
     pub fn write(&self, data: Vec<u8>) -> Result<()> {
         self.send(Input::Data(data))
+    }
+
+    /// Returns something that can type commands and read what they print.
+    #[must_use]
+    pub fn typist(&self) -> Typist {
+        Typist {
+            input: self.input.clone(),
+            tap: Arc::clone(&self.tap),
+            turn: Arc::clone(&self.turn),
+        }
     }
 
     /// Tells the shell that the terminal changed its size.
@@ -138,6 +161,7 @@ async fn read_output(
     mut reader: ChannelReadHalf,
     credit: Arc<Semaphore>,
     closed: CancellationToken,
+    tap: Tap,
     on_event: impl Fn(Event),
 ) {
     let mut status = None;
@@ -156,6 +180,7 @@ async fn read_output(
                         Err(_) => break,
                     },
                 }
+                feed_tap(&tap, &data);
                 on_event(Event::Output(data.to_vec()));
             }
             Some(ChannelMsg::ExitStatus { exit_status }) => status = Some(exit_status),
@@ -164,5 +189,6 @@ async fn read_output(
         }
     }
     closed.cancel();
+    set_tap(&tap, None);
     on_event(Event::Closed { status });
 }

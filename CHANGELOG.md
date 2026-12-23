@@ -5,6 +5,13 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- A dangerous option, for each server, that lets AI agents act as the user of the open terminal,
+  such as root after `su -`
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
@@ -46,6 +53,8 @@ follow [Semantic Versioning](https://semver.org).
 - Smooth movement when dragging, changing folders and rearranging the window
 - True black and slate themes, in English and Spanish
 
-[Unreleased]: https://github.com/diegonighty/muelle/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/diegonighty/muelle/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/diegonighty/muelle/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/diegonighty/muelle/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/diegonighty/muelle/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/diegonighty/muelle/releases/tag/v0.1.0

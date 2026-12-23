@@ -1,6 +1,6 @@
 //! A session: one server, one shell connection and one file connection.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use futures::{
     FutureExt,
@@ -15,8 +15,19 @@ use crate::{
     secret::Secret,
     settings::Settings,
     ssh::{self, Connection},
-    terminal::{Event, Size, Terminal},
+    terminal::{
+        Event, Size, Terminal, Typist,
+        account::{self, Account, Occupant},
+    },
 };
+
+const PROBE_LIMITS: exec::Limits = exec::Limits {
+    timeout: Duration::from_secs(10),
+    max_output_bytes: 4 * 1024 * 1024,
+};
+/// A command that just ended may need a moment to leave the terminal.
+const PROBE_ATTEMPTS: usize = 8;
+const PROBE_INTERVAL: Duration = Duration::from_millis(250);
 
 /// The two SFTP channels of a session.
 #[derive(Clone)]
@@ -74,6 +85,44 @@ impl Session {
     /// Runs a single command. Dropping the future stops it.
     pub async fn run(&self, command: &str, limits: exec::Limits) -> Result<exec::Output> {
         exec::run(&self.shell, command, limits).await
+    }
+
+    /// Finds out who would run something typed in a terminal of this session,
+    /// once nobody else is typing in it.
+    pub async fn occupant(&self, terminal: &Typist) -> Result<Occupant> {
+        let _turn = terminal.turn().await;
+        self.probe().await
+    }
+
+    /// Types a command in a terminal of this session, as long as `account` is
+    /// still the one using it. Dropping the future interrupts the command.
+    pub async fn run_typed(
+        &self,
+        terminal: &Typist,
+        account: &Account,
+        command: &str,
+        limits: exec::Limits,
+    ) -> Result<exec::Output> {
+        let turn = terminal.turn().await;
+        match self.probe().await? {
+            Occupant::Other(current) if current == *account => {
+                turn.run(account, command, limits).await
+            }
+            _ => Err(Error::TerminalBusy),
+        }
+    }
+
+    async fn probe(&self) -> Result<Occupant> {
+        let mut attempt = 1;
+        loop {
+            let output = self.run(account::PROBE, PROBE_LIMITS).await?;
+            let occupant = account::occupant(&output.stdout)?;
+            if occupant != Occupant::Busy || attempt == PROBE_ATTEMPTS {
+                return Ok(occupant);
+            }
+            attempt += 1;
+            tokio::time::sleep(PROBE_INTERVAL).await;
+        }
     }
 
     /// Returns the file channels, waiting for them if they are not ready.

@@ -98,12 +98,18 @@ impl AppState {
 
     /// Finds an open session with the server of a profile.
     pub fn session_of(&self, profile: &Profile) -> Option<Arc<Connected>> {
+        self.sessions_of(profile).pop()
+    }
+
+    /// Finds the open sessions with the server of a profile.
+    pub fn sessions_of(&self, profile: &Profile) -> Vec<Arc<Connected>> {
         lock(&self.sessions)
             .values()
-            .find(|connected| {
+            .filter(|connected| {
                 connected.profile.id == profile.id && connected.profile.same_account(profile)
             })
             .cloned()
+            .collect()
     }
 
     /// Reads the secret of a profile from the credential store.

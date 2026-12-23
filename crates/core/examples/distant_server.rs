@@ -131,6 +131,7 @@ async fn connect(address: SocketAddr, settings: &Settings) -> Session {
         remote_directory: None,
         agent_access: AgentAccess::Off,
         agent_commands: Vec::new(),
+        agent_follows_terminal: false,
     };
     let connect = || Session::connect(profile.clone(), None, settings.clone());
     if let Err(Error::HostKeyUnknown(key)) = connect().await {

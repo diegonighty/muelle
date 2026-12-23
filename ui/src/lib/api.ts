@@ -73,6 +73,8 @@ export interface Profile {
   agentAccess: AgentAccess;
   /** Commands agents may run without asking, compared literally. */
   agentCommands: string[];
+  /** Let agents act as whoever is using the open terminal, such as root after `su`. */
+  agentFollowsTerminal: boolean;
 }
 
 export interface Entry {
@@ -187,6 +189,8 @@ export interface AgentQuestion {
   profile: string;
   server: string;
   request: AgentRequest;
+  /** Who it would run as, if not the user of the connection. */
+  account: string | null;
 }
 
 /** `null` means this computer. */

@@ -25,6 +25,7 @@
     remoteDirectory: original?.remoteDirectory ?? "",
     agentAccess: original?.agentAccess ?? ("off" as AgentAccess),
     agentCommands: [...(original?.agentCommands ?? [])],
+    agentFollowsTerminal: original?.agentFollowsTerminal ?? false,
   });
   const groups = $derived([...new Set(app.profiles.map((profile) => profile.group))].sort());
   const accesses = ["off", "ask", "lowRisk", "always"] as const;
@@ -47,6 +48,8 @@
       remoteDirectory: form.remoteDirectory.trim() || null,
       agentAccess: form.agentAccess,
       agentCommands: $state.snapshot(form.agentCommands),
+      // Allowing agents again must not bring this back unnoticed.
+      agentFollowsTerminal: form.agentAccess !== "off" && form.agentFollowsTerminal,
     };
   }
 
@@ -200,6 +203,24 @@
           {t("form.agentAccess.disabled")}
         {/if}
       </p>
+      {#if form.agentAccess !== "off"}
+        <div class="danger-zone">
+          <label class="check">
+            <input
+              type="checkbox"
+              aria-describedby="follows-terminal"
+              bind:checked={form.agentFollowsTerminal}
+            />
+            <Icon name="warning" />{t("form.agentFollowsTerminal")}
+          </label>
+          <p id="follows-terminal" class={form.agentFollowsTerminal ? "warning" : "muted"}>
+            {t("form.agentFollowsTerminal.hint")}
+            {#if form.agentFollowsTerminal && form.agentAccess === "always"}
+              <strong>{t("form.agentFollowsTerminal.always")}</strong>
+            {/if}
+          </p>
+        </div>
+      {/if}
       {#if form.agentCommands.length > 0 && form.agentAccess !== "off"}
         <div>
           <p>{t("form.agentCommands")}</p>
@@ -323,6 +344,25 @@
 
   .remote :global(svg) {
     color: var(--remote);
+  }
+
+  .danger-zone {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--danger);
+    border-radius: var(--radius);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .check :global(svg) {
+    flex: none;
+    color: var(--danger);
   }
 
   .warning {
