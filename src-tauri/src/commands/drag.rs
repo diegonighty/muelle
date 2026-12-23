@@ -22,7 +22,7 @@ use tokio::{
 use uuid::Uuid;
 
 use crate::{
-    commands::window_handle,
+    commands::window_named,
     state::{AppState, blocking},
 };
 
@@ -43,12 +43,12 @@ pub enum DragEnd {
 #[tauri::command]
 pub async fn drag_out(
     app: AppHandle,
-    window: tauri::Window,
     state: State<'_, AppState>,
+    window: String,
     session: Option<Uuid>,
     paths: Vec<String>,
 ) -> Result<DragEnd> {
-    let window = window_handle(&window)?;
+    let window = window_named(&app, &window)?;
     let source = match session {
         Some(session) => {
             let files = state.session(session)?.session.files().await?;
@@ -79,11 +79,11 @@ pub async fn drag_out(
     })
 }
 
-/// Whether the pointer is over this window. The interface cannot tell when
+/// Whether the pointer is over a window. The interface cannot tell when
 /// another window is in front, as it keeps receiving the pointer while dragging.
 #[tauri::command(async)]
-pub fn has_pointer(window: tauri::Window) -> Result<bool> {
-    Ok(muelle_shell::has_pointer(window_handle(&window)?))
+pub fn has_pointer(app: AppHandle, window: String) -> Result<bool> {
+    Ok(muelle_shell::has_pointer(window_named(&app, &window)?))
 }
 
 /// Files of a server, read while the other program copies them.

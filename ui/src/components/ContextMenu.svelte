@@ -19,12 +19,20 @@
 
   $effect(() => {
     if (!menu) return;
+    const page = menu.ownerDocument.defaultView ?? window;
     // Keep the whole menu inside the window.
     position = {
-      left: Math.max(0, Math.min(x, innerWidth - menu.offsetWidth - 4)),
-      top: Math.max(0, Math.min(y, innerHeight - menu.offsetHeight - 4)),
+      left: Math.max(0, Math.min(x, page.innerWidth - menu.offsetWidth - 4)),
+      top: Math.max(0, Math.min(y, page.innerHeight - menu.offsetHeight - 4)),
     };
     buttons()[0]?.focus();
+    const press = (event: PointerEvent) => !menu?.contains(event.target as Node) && onclose();
+    page.addEventListener("pointerdown", press);
+    page.addEventListener("blur", onclose);
+    return () => {
+      page.removeEventListener("pointerdown", press);
+      page.removeEventListener("blur", onclose);
+    };
   });
 
   const buttons = () => [
@@ -34,7 +42,7 @@
   function navigate(event: KeyboardEvent) {
     event.stopPropagation();
     const all = buttons();
-    const index = all.indexOf(document.activeElement as HTMLButtonElement);
+    const index = all.indexOf(menu?.ownerDocument.activeElement as HTMLButtonElement);
     if (event.key === "Escape" || event.key === "Tab") onclose();
     else if (event.key === "ArrowDown") all[(index + 1) % all.length]?.focus();
     else if (event.key === "ArrowUp") all.at(index - 1)?.focus();
@@ -42,11 +50,6 @@
     event.preventDefault();
   }
 </script>
-
-<svelte:window
-  onpointerdown={(event) => !menu?.contains(event.target as Node) && onclose()}
-  onblur={onclose}
-/>
 
 <div
   bind:this={menu}

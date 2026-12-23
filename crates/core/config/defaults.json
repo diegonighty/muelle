@@ -8,7 +8,8 @@
     "theme": "oled",
     "view": "both",
     "layout": "stacked",
-    "splitRatio": 0.5
+    "splitRatio": 0.5,
+    "arrangement": null
   },
   "terminal": {
     "termType": "xterm-256color",

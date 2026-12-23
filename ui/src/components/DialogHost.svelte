@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n.svelte";
   import { linger } from "../lib/motion";
   import type { HostKey, Program } from "../lib/api";
+  import type { View } from "../lib/views.svelte";
   import Icon from "./Icon.svelte";
 
   /** Longer than the exit in the styles below. */
@@ -11,11 +12,12 @@
   /** A question of an agent may appear under the pointer, in the middle of a click. */
   const ARM_MS = 400;
 
+  let { view }: { view: View } = $props();
   let element = $state<HTMLDialogElement>();
   let armed = $state(true);
   let text = $state("");
   let remember = $state(false);
-  const pending = $derived(dialogs.current);
+  const pending = $derived(dialogs.currentIn(view));
   const dialog = $derived(pending?.dialog);
 
   $effect(() => {
@@ -39,7 +41,7 @@
   /** Selects a file name without its extension, ready to be typed over. */
   function selectStem(input: HTMLInputElement) {
     // The text arrives after the field, when the dialog has been set up.
-    requestAnimationFrame(() => {
+    view.window.requestAnimationFrame(() => {
       const dot = input.value.lastIndexOf(".");
       input.focus();
       input.setSelectionRange(0, dot > 0 ? dot : input.value.length);

@@ -9,7 +9,7 @@ use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use crate::{
-    commands::window_handle,
+    commands::window_named,
     editing,
     state::{AppState, blocking},
 };
@@ -45,8 +45,8 @@ pub async fn edit_file(
 
 /// Asks which program should open a file of this computer, and opens it.
 #[tauri::command]
-pub async fn open_with(window: tauri::Window, path: PathBuf) -> Result<()> {
-    let window = window_handle(&window)?;
+pub async fn open_with(app: AppHandle, window: String, path: PathBuf) -> Result<()> {
+    let window = window_named(&app, &window)?;
     blocking(move || {
         muelle_shell::open_with(window, &path).map_err(|error| Error::from_io(&error, &path))
     })

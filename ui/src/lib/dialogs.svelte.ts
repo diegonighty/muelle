@@ -1,6 +1,7 @@
 import { type AgentQuestion, type AppError, type HostKey, type Program, asError } from "./api";
 import { describe } from "./errors";
 import { t } from "./i18n.svelte";
+import { type View, views } from "./views.svelte";
 
 export type Dialog =
   | {
@@ -24,29 +25,41 @@ export type Answer = { action: "confirm" | "alternative"; text: string; remember
 interface Pending {
   id: number;
   dialog: Dialog;
+  /** Window that was in use, where it is shown. */
+  view: View;
   resolve: (answer: Answer | null) => void;
 }
 
 let nextId = 0;
-const queue = $state<Pending[]>([]);
+let queue = $state.raw<Pending[]>([]);
 
 export const dialogs = {
-  get current() {
-    return queue[0];
+  /** The question to show in a window, if it is the turn of one there. */
+  currentIn(view: View): Pending | undefined {
+    const [first] = queue;
+    const place = first && views.all.includes(first.view) ? first.view : views.main;
+    return place === view ? first : undefined;
   },
   /** Shows a dialog after the ones already waiting. `null` means dismissed. */
   ask(dialog: Dialog): Promise<Answer | null> {
-    return new Promise((resolve) => queue.push({ id: nextId++, dialog, resolve }));
+    return new Promise((resolve) => 
+      (queue = [...queue, { id: nextId++, dialog, view: views.current, resolve }]),
+    );
   },
   /** Removes the question of an agent that no longer needs an answer. */
   withdraw(id: string) {
     const index = queue.findIndex(
       ({ dialog }) => dialog.kind === "agent" && dialog.question.id === id,
     );
-    if (index >= 0) queue.splice(index, 1)[0]?.resolve(null);
+    if (index < 0) return;
+    const pending = queue[index];
+    queue = queue.toSpliced(index, 1);
+    pending?.resolve(null);
   },
   answer(answer: Answer | null) {
-    queue.shift()?.resolve(answer);
+    const [first, ...rest] = queue;
+    queue = rest;
+    first?.resolve(answer);
   },
 };
 

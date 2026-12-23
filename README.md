@@ -11,7 +11,9 @@ has used the window much yet.
 ## What it does
 
 - **Terminal and files together.** Your computer on one side, the server on the other and
-  the shell above or next to them. Resize them, or show only one.
+  the shell above or next to them.
+- **Arrange it your way.** Drag panels to put them side by side, in a grid or in windows of their
+  own, even from several servers, without interrupting what runs in them.
 - **Easy transfers.** Drag files between the panes or from the file explorer. Whole folders
   work too.
 - **Drag files out.** On Windows, drop files and folders of the server straight into the file

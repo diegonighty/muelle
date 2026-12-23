@@ -5,6 +5,22 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- The terminal and each side of the files are panels: drag them by their name to put them next to
+  each other, in a grid or in the same place, resize them, and double-click to maximize one
+- Panels and whole tabs can be moved to windows of their own, by dragging them out, and back.
+  Terminals keep their text and their shell, and files can be dragged between the windows
+- Panels of several servers can share a tab, and their terminals can be shown in a grid
+- Tabs can be reordered
+
+### Changed
+
+- **Layout** replaces the buttons that chose between the terminal and the files. New connections
+  start with the last arrangement
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
@@ -53,7 +69,8 @@ follow [Semantic Versioning](https://semver.org).
 - Smooth movement when dragging, changing folders and rearranging the window
 - True black and slate themes, in English and Spanish
 
-[Unreleased]: https://github.com/diegonighty/muelle/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/diegonighty/muelle/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/diegonighty/muelle/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/diegonighty/muelle/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/diegonighty/muelle/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/diegonighty/muelle/compare/v0.1.0...v0.2.0

@@ -2,6 +2,11 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+/** How the panels of a connection share the window. */
+export type Arrangement =
+  | { direction: string; sizes: number[]; parts: Arrangement[] }
+  | { panels: string[] };
+
 export interface Settings {
   general: { language: string; confirmDelete: boolean; showHidden: boolean };
   appearance: {
@@ -9,6 +14,8 @@ export interface Settings {
     view: "terminal" | "both" | "files";
     layout: "stacked" | "side";
     splitRatio: number;
+    /** As it was last left. Without it, the three values above decide. */
+    arrangement: Arrangement | null;
   };
   terminal: {
     termType: string;
@@ -247,13 +254,16 @@ export const api = {
     invoke<void>("resume_transfer", { id, session, overwrite }),
   cancelTransfer: (id: string) => invoke<void>("cancel_transfer", { id }),
   clearFinishedTransfers: () => invoke<void>("clear_finished_transfers"),
-  dragOut: (session: Place, paths: string[]) => invoke<DragEnd>("drag_out", { session, paths }),
-  hasPointer: () => invoke<boolean>("has_pointer"),
+  dragOut: (window: string, session: Place, paths: string[]) =>
+    invoke<DragEnd>("drag_out", { window, session, paths }),
+  hasPointer: (window: string) => invoke<boolean>("has_pointer", { window }),
+  windowAtPointer: () =>
+    invoke<{ label: string; x: number; y: number } | null>("window_at_pointer"),
   onDragOutFailed: (handle: (error: AppError) => void) =>
     listen<AppError>("drag-out-failed", ({ payload }) => handle(payload)),
 
   editFile: (session: Place, path: string) => invoke<void>("edit_file", { session, path }),
-  openWith: (path: string) => invoke<void>("open_with", { path }),
+  openWith: (window: string, path: string) => invoke<void>("open_with", { window, path }),
   listEditors: () => invoke<Program[]>("list_editors"),
   answerEdit: (id: string, replace: boolean) => invoke<void>("answer_edit", { id, replace }),
   onEditNotice: (handle: (notice: EditNotice) => void) =>

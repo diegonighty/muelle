@@ -1,24 +1,26 @@
-import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api } from "./api";
 import { reportError } from "./dialogs.svelte";
+import { panelOf, systemWebview } from "./dock.svelte";
+import type { Panel } from "./panels.svelte";
 import { baseName } from "./paths";
-import { SessionTab, type Side, type Source, app, transfer } from "./state.svelte";
+import { type Source, app, transfer } from "./state.svelte";
+import { type View, views } from "./views.svelte";
 
 /** Movement that turns a click into a drag. */
-const THRESHOLD_PX = 5;
+export const THRESHOLD_PX = 5;
 /** Time between checks of where the pointer is. */
 const POINTER_CHECK_MS = 60;
 
 interface Drag {
   sources: Source[];
-  /** Pane the files come from. Files from other programs count as local. */
-  from: Side;
-  /** Pane under the pointer that accepts them. */
-  over: Side | null;
+  /** Panel the files come from. `null` for files from other programs. */
+  from: Panel | null;
+  /** Panel under the pointer that accepts them. */
+  over: Panel | null;
+  /** Window under the pointer, and the place in it. */
+  view: View;
   x: number;
   y: number;
-  /** Other programs draw their own drag image. */
-  external: boolean;
 }
 
 /** How the last drag ended, which decides how its image leaves. */
@@ -29,70 +31,96 @@ export const drag = $state<{ current: Drag | null; ending: Ending }>({
   ending: "cancelled",
 });
 
-const isOutside = (x: number, y: number) => x < 0 || y < 0 || x >= innerWidth || y >= innerHeight;
-
-function paneAt(x: number, y: number, from: Side): Side | null {
-  const pane = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-pane]");
-  const side = pane?.dataset.pane as Side | undefined;
-  return side && side !== from ? side : null;
+export interface Spot {
+  view: View;
+  x: number;
+  y: number;
 }
 
-function drop(tab: SessionTab) {
+export const isInside = ({ view, x, y }: Spot) =>
+  x >= 0 && y >= 0 && x < view.window.innerWidth && y < view.window.innerHeight;
+
+/** Finds the window under a pointer that left the one where it was pressed. */
+export async function findSpot(): Promise<Spot | null> {
+  const found = await api.windowAtPointer();
+  const view = found && views.named(found.label);
+  return view ? { view, x: found.x, y: found.y } : null;
+}
+
+function panelAt({ view, x, y }: Spot, from: Panel | null): Panel | null {
+  const element = view.window.document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-files]");
+  const panel = panelOf(element?.dataset.files ?? "");
+  // Files go from this computer to a server or back, never between servers.
+  return panel && panel.kind !== (from?.kind ?? "local") ? panel : null;
+}
+
+function drop() {
   const { current } = drag;
   drag.ending = current?.over ? "dropped" : "cancelled";
   drag.current = null;
-  if (current?.over) {
-    void transfer(tab, current.over === "remote" ? "upload" : "download", current.sources);
-  }
+  if (current?.over) void transfer(current.from, current.over, current.sources);
 }
 
 /**
  * Follows the pointer from a pressed row.
  *
  * HTML drag and drop is not available: the webview reserves it for files coming
- * from other programs. Outside of the window, the system takes over.
+ * from other programs. Outside of the windows of Muelle, the system takes over.
  */
-export function beginDrag(
-  event: PointerEvent,
-  tab: SessionTab,
-  from: Side,
-  sources: () => Source[],
-) {
+export function beginDrag(event: PointerEvent, from: Panel, sources: () => Source[]) {
+  const start = views.of(event.currentTarget as Element);
+  const page = start.window;
   const controller = new AbortController();
   const { signal } = controller;
   let items: Source[] = [];
   /** Whether the system is in charge of the drag. */
   let outside = false;
+  /** Whether the system is being asked where the pointer is. */
+  let asking = false;
 
   const end = (ending: Ending) => {
     controller.abort();
     drag.ending = ending;
     drag.current = null;
   };
-  const show = (x: number, y: number) => {
-    drag.current = { sources: items, from, over: paneAt(x, y, from), x, y, external: false };
+  const show = (spot: Spot) => {
+    const over = panelAt(spot, from);
+    if (drag.current) Object.assign(drag.current, { ...spot, over });
+    else drag.current = { sources: items, from, over, ...spot };
   };
 
   // The webview does not say when another window is in front, nor when the
   // pointer leaves for a second time, so ask the system.
-  const watch = setInterval(() => {
-    if (!app.dragOut || !drag.current) return;
-    api.hasPointer().then(
-      (here) => !here && drag.current && !signal.aborted && void leave(),
+  const watch = page.setInterval(() => {
+    if (!app.dragOut || !drag.current || drag.current.view !== start) return;
+    api.hasPointer(start.label).then(
+      (here) => !here && drag.current && !signal.aborted && void cross(),
       () => {},
     );
   }, POINTER_CHECK_MS);
-  signal.addEventListener("abort", () => clearInterval(watch));
+  signal.addEventListener("abort", () => page.clearInterval(watch));
+
+  /** Goes on in another window of Muelle, or leaves for another program. */
+  async function cross() {
+    if (outside || asking) return;
+    asking = true;
+    const spot = await findSpot().catch(() => null);
+    asking = false;
+    if (signal.aborted || !drag.current) return;
+    if (spot) show(spot);
+    else await leave();
+  }
 
   async function leave() {
     if (outside) return;
-    const place = from === "local" ? null : tab.session;
-    if (!app.dragOut || (from === "remote" && !place)) return end("cancelled");
+    const place = from.kind === "local" ? null : from.tab.session;
+    if (!app.dragOut || (from.kind === "remote" && !place)) return end("cancelled");
     outside = true;
     drag.ending = "left";
     drag.current = null;
     try {
       const result = await api.dragOut(
+        start.label,
         place,
         items.map((item) => item.path),
       );
@@ -106,7 +134,7 @@ export function beginDrag(
     }
   }
 
-  addEventListener(
+  page.addEventListener(
     "pointermove",
     ({ clientX: x, clientY: y, buttons }) => {
       if (outside) return;
@@ -117,33 +145,33 @@ export function beginDrag(
       }
       // The button was released where the window could not see it.
       if (buttons === 0) return end("cancelled");
-      if (drag.current && isOutside(x, y)) return void leave();
-      if (drag.current) Object.assign(drag.current, { x, y, over: paneAt(x, y, from) });
-      else show(x, y);
+      const spot = { view: start, x, y };
+      if (drag.current && !isInside(spot)) void cross();
+      else show(spot);
     },
     { signal },
   );
-  addEventListener(
+  page.addEventListener(
     "pointerup",
     () => {
       if (outside) return;
       controller.abort();
-      drop(tab);
+      drop();
     },
     { signal },
   );
-  addEventListener("pointercancel", () => !outside && end("cancelled"), { signal });
-  addEventListener(
+  page.addEventListener("pointercancel", () => !outside && end("cancelled"), { signal });
+  page.addEventListener(
     "blur",
     () => {
       if (outside) return;
       // Switching to another program with the files in hand.
-      if (drag.current) void leave();
+      if (drag.current) void cross();
       else end("cancelled");
     },
     { signal },
   );
-  addEventListener(
+  page.addEventListener(
     "keydown",
     (key) => {
       if (key.key === "Escape") end("cancelled");
@@ -152,21 +180,24 @@ export function beginDrag(
   );
 }
 
-/** Accepts files dragged from other programs. */
-export function listenForExternalFiles() {
-  return getCurrentWebview().onDragDropEvent(({ payload }) => {
-    const tab = app.active;
-    if (!(tab instanceof SessionTab) || payload.type === "leave") {
+/** Accepts files dragged from other programs to a window. */
+export function listenForExternalFiles(view: View) {
+  return systemWebview(view).onDragDropEvent(({ payload }) => {
+    if (payload.type === "leave") {
       drag.current = null;
       return;
     }
-    const x = payload.position.x / devicePixelRatio;
-    const y = payload.position.y / devicePixelRatio;
+    const spot = {
+      view,
+      x: payload.position.x / view.window.devicePixelRatio,
+      y: payload.position.y / view.window.devicePixelRatio,
+    };
+    const over = panelAt(spot, null);
     if (payload.type === "enter") {
       const sources = payload.paths.map((path) => ({ path, name: baseName(path) }));
-      drag.current = { sources, from: "local", over: null, x, y, external: true };
+      drag.current = { sources, from: null, over, ...spot };
     }
-    if (drag.current) Object.assign(drag.current, { x, y, over: paneAt(x, y, "local") });
-    if (payload.type === "drop") drop(tab);
+    if (drag.current) Object.assign(drag.current, { ...spot, over });
+    if (payload.type === "drop") drop();
   });
 }

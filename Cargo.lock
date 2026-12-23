@@ -2871,7 +2871,7 @@ dependencies = [
 
 [[package]]
 name = "muelle"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "dirs",
@@ -2895,7 +2895,7 @@ dependencies = [
 
 [[package]]
 name = "muelle-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "futures",
@@ -2917,7 +2917,7 @@ dependencies = [
 
 [[package]]
 name = "muelle-shell"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "tempfile",
  "windows",

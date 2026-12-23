@@ -38,6 +38,7 @@ Muelle is closed. The file only needs the values you want to change. All default
 | `view` | `terminal`, `both` or `files` |
 | `layout` | `stacked` or `side` |
 | `splitRatio` | Share of the terminal, from 0.1 to 0.9 |
+| `arrangement` | Panels of a new connection, as they were last left. While it is `null`, the three values above decide |
 
 ### `terminal`
 

@@ -62,10 +62,22 @@ A change counts once the file looks the same twice in a row, because editors may
 several steps. Uploads go through the transfer queue, after comparing the size and date of
 the file on the server with the ones it had.
 
+## Panels and windows
+
+The terminal and each side of the files are panels. Each one is drawn once, in an element of its
+own, and moving it means moving that element: `ui/src/lib/panels.svelte.ts`. How panels share
+the space is a tree that knows nothing about them, in `layout.ts`.
+
+The page of the main window opens the other windows with `window.open` and draws in them, so
+they all share the same state and a terminal goes from one to another without noticing. They
+have no permissions: the main window acts for them, and says which window a command is about.
+Code that measures or listens has to use the window where the panel is, not the global one.
+Closing the main window closes all of them.
+
 ## Movement
 
 Only transforms and opacity are animated, in `ui/src/lib/motion.ts` and `app.css`.
-Rearranging the panes uses view transitions: the terminal changes its size once, and the
+Rearranging the panels uses view transitions: the terminal changes its size once, and the
 browser slides a picture of it.
 
 ## Updates

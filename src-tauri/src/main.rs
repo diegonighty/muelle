@@ -6,8 +6,9 @@ mod agent;
 mod commands;
 mod editing;
 mod state;
+mod windows;
 
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 use tracing_subscriber::EnvFilter;
 
 use crate::state::{AppState, config_directory};
@@ -43,7 +44,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Err(error) = state.agents.set_enabled(app.handle(), agents) {
                 tracing::error!(%error, "agents cannot connect");
             }
+            windows::open_main(app.handle())?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // The other windows live inside the page of the main one.
+            if matches!(event, WindowEvent::Destroyed) && window.label() == windows::MAIN {
+                window.app_handle().exit(0);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::agent::answer_agent,
@@ -75,6 +83,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::transfers::clear_finished_transfers,
             commands::updates::check_update,
             commands::updates::install_update,
+            commands::windows::window_at_pointer,
         ])
         .build(context)?
         .run(|app, event| {

@@ -65,6 +65,29 @@ pub struct Appearance {
     pub layout: String,
     /// Share of the window used by the terminal, between 0 and 1.
     pub split_ratio: f64,
+    /// Panels of a new connection, as they were last left. Without it, the
+    /// three values above decide.
+    pub arrangement: Option<Arrangement>,
+}
+
+/// How the panels of a connection share the window.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Arrangement {
+    /// Parts next to each other.
+    Split {
+        /// `row` or `column`.
+        direction: String,
+        /// Share of each part.
+        sizes: Vec<f64>,
+        /// The parts, in order.
+        parts: Vec<Arrangement>,
+    },
+    /// Panels in the same place, of which one is visible.
+    Group {
+        /// `terminal`, `local` or `remote`.
+        panels: Vec<String>,
+    },
 }
 
 /// Terminal emulator.
@@ -374,6 +397,14 @@ mod tests {
         let store = SettingsStore::new(directory.path().join("nested/settings.json"));
         let mut settings = Settings::defaults().unwrap();
         settings.general.language = "es".into();
+        let group = |panel: &str| Arrangement::Group {
+            panels: vec![panel.into()],
+        };
+        settings.appearance.arrangement = Some(Arrangement::Split {
+            direction: "row".into(),
+            sizes: vec![0.25, 0.75],
+            parts: vec![group("remote"), group("terminal")],
+        });
         store.save(&settings).unwrap();
         assert_eq!(store.load().unwrap(), settings);
     }

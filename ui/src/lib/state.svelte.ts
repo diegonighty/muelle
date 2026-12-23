@@ -13,7 +13,9 @@ import {
   asError,
 } from "./api";
 import { dialogs, reportError } from "./dialogs.svelte";
+import { forget } from "./dock.svelte";
 import { setLanguage, t, tn } from "./i18n.svelte";
+import { Area, Panel, type PanelKind, firstLayout } from "./panels.svelte";
 import { joinPath } from "./paths";
 import { updates } from "./updates.svelte";
 import { type Selection, emptySelection } from "./selection";
@@ -132,6 +134,9 @@ export class SessionTab {
   follow = $state(false);
   local: Pane;
   remote: Pane;
+  readonly panels: Readonly<Record<PanelKind, Panel>>;
+  /** What its tab shows. Its panels may also be somewhere else. */
+  readonly area = new Area(this);
 
   /** Every session this tab has had. Older transfers still refer to them. */
   readonly sessions = new Set<string>();
@@ -149,6 +154,11 @@ export class SessionTab {
       () => this.session ?? undefined,
       () => this.profile.remoteDirectory ?? "",
     );
+    this.panels = {
+      terminal: new Panel(this, "terminal"),
+      local: new Panel(this, "local"),
+      remote: new Panel(this, "remote"),
+    };
   }
 
   pane(side: Side): Pane {
@@ -328,10 +338,13 @@ class App {
     if (transfer.state === "cancelled") this.transfers.delete(transfer.id);
     else this.transfers.set(transfer.id, transfer);
     if (transfer.state === "completed" && before?.state !== "completed") {
-      const pane = this.tabOf(transfer.session)?.pane(
-        transfer.direction === "upload" ? "remote" : "local",
-      );
-      if (pane?.listing?.path === transfer.destination) pane.refreshSoon();
+      const upload = transfer.direction === "upload";
+      for (const tab of this.sessions) {
+        // Every session shows this computer, but only one that server.
+        if (upload && !tab.sessions.has(transfer.session)) continue;
+        const pane = tab.pane(upload ? "remote" : "local");
+        if (pane.listing?.path === transfer.destination) pane.refreshSoon();
+      }
     }
   }
 
@@ -346,6 +359,7 @@ class App {
 
   openSession(profile: Profile) {
     const tab = new SessionTab(profile);
+    tab.area.root = firstLayout(tab, this.settings.appearance);
     this.open(tab);
     void tab.connect();
   }
@@ -363,8 +377,23 @@ class App {
     else this.open({ kind: "settings", id: "settings" });
   }
 
+  /** Moves a tab to a place among the others. */
+  placeTab(tab: Tab, index: number) {
+    if (this.tabs.indexOf(tab) === index) return;
+    this.tabs = this.tabs.filter((other) => other !== tab).toSpliced(index, 0, tab);
+  }
+
+  /** Undoes moving tabs. Some may have been opened or closed meanwhile. */
+  restoreOrder(before: readonly Tab[]) {
+    const place = (tab: Tab) => (before.includes(tab) ? before.indexOf(tab) : before.length);
+    this.tabs = this.tabs.toSorted((a, b) => place(a) - place(b));
+  }
+
   close(tab: Tab) {
-    if (tab instanceof SessionTab) tab.dispose();
+    if (tab instanceof SessionTab) {
+      forget(tab);
+      tab.dispose();
+    }
     const index = this.tabs.indexOf(tab);
     this.tabs = this.tabs.filter((other) => other !== tab);
     if (this.activeId === tab.id) {
@@ -407,11 +436,15 @@ export function selectedSources(pane: Pane): Source[] {
     .map(({ name }) => ({ name, path: joinPath(listing.path, name) }));
 }
 
-/** Copies files to the other side, asking first if that would replace any. */
-export async function transfer(tab: SessionTab, direction: Direction, sources: Source[]) {
-  const target = tab.pane(direction === "upload" ? "remote" : "local");
-  const { session } = tab;
-  if (!session || !target.listing || sources.length === 0) return;
+/**
+ * Copies files to a panel, asking first if that would replace any. They come
+ * from another panel, or from another program.
+ */
+export async function transfer(from: Panel | null, to: Panel, sources: Source[]) {
+  const direction: Direction = to.kind === "remote" ? "upload" : "download";
+  const session = (direction === "upload" ? to : from)?.tab.session;
+  const target = to.pane;
+  if (!session || !target?.listing || sources.length === 0) return;
   const destination = target.listing.path;
   const existing = new Set(target.listing.entries.map((entry) => entry.name));
   const conflicts = sources.filter((source) => existing.has(source.name));

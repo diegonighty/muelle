@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { systemWindow } from "../lib/dock.svelte";
   import { t } from "../lib/i18n.svelte";
+  import type { View } from "../lib/views.svelte";
   import Icon from "./Icon.svelte";
 
-  const appWindow = getCurrentWindow();
+  let { view }: { view: View } = $props();
+  const appWindow = $derived(systemWindow(view));
 </script>
 
 <div class="controls">

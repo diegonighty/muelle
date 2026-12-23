@@ -21,7 +21,7 @@ export const ms = (duration: number) => (reduced.matches ? 0 : duration);
  * place to the new one. The change itself happens at once.
  */
 export function morph(update: () => void) {
-  if (reduced.matches || !document.startViewTransition) return update();
+  if (reduced.matches || document.hidden || !document.startViewTransition) return update();
   const transition = document.startViewTransition(async () => {
     update();
     await tick();

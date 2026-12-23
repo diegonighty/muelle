@@ -46,8 +46,8 @@
     event.preventDefault();
     const next = $state.snapshot(draft);
     // The window arrangement may have changed while this form was open.
-    const { view, layout, splitRatio } = app.settings.appearance;
-    Object.assign(next.appearance, { view, layout, splitRatio });
+    const { view, layout, splitRatio, arrangement } = app.settings.appearance;
+    Object.assign(next.appearance, { view, layout, splitRatio, arrangement });
     try {
       await api.saveSettings(next);
       app.settings = next;

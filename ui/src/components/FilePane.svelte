@@ -8,7 +8,9 @@
   import { pop, slideFolder } from "../lib/motion";
   import { folderDepth, joinPath } from "../lib/paths";
   import { emptySelection, select } from "../lib/selection";
-  import { type SessionTab, type Side, app, selectedSources } from "../lib/state.svelte";
+  import type { Panel } from "../lib/panels.svelte";
+  import { type Side, app, selectedSources } from "../lib/state.svelte";
+  import { views } from "../lib/views.svelte";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import Icon from "./Icon.svelte";
 
@@ -17,7 +19,8 @@
   const OVERSCAN = 8;
   type Column = "name" | "size" | "modified";
 
-  let { tab, side }: { tab: SessionTab; side: Side } = $props();
+  let { panel, side }: { panel: Panel; side: Side } = $props();
+  const tab = $derived(panel.tab);
   const pane = $derived(tab.pane(side));
   /** `undefined` while there is no connection. */
   const place = $derived(side === "local" ? null : (tab.session ?? undefined));
@@ -51,8 +54,8 @@
   const names = $derived(entries.map((entry) => entry.name));
   const first = $derived(Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN));
   const last = $derived(Math.ceil((scrollTop + height) / ROW_HEIGHT) + OVERSCAN);
-  const isDragged = $derived(drag.current?.from === side && !drag.current.external);
-  const dropping = $derived(drag.current?.over === side ? drag.current : null);
+  const isDragged = $derived(drag.current?.from === panel);
+  const dropping = $derived(drag.current?.over === panel ? drag.current : null);
 
   // A different folder starts at its top, and slides in from its side.
   let previous: string | undefined;
@@ -69,6 +72,14 @@
       void tab.remote.load(tab.shellDirectory);
     }
   });
+
+  /** Watches the height of the list, from the window it is in. */
+  function measure(element: HTMLElement) {
+    const page = panel.window as Window & typeof globalThis;
+    const observer = new page.ResizeObserver(() => (height = element.clientHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }
 
   function toggleSort(column: Column) {
     sort = { column, descending: sort.column === column && !sort.descending };
@@ -99,7 +110,9 @@
   }
 
   function openWith(entry: Entry) {
-    if (pane.listing) api.openWith(joinPath(pane.listing.path, entry.name)).catch(reportError);
+    if (!pane.listing) return;
+    const { label } = views.of(panel.host);
+    api.openWith(label, joinPath(pane.listing.path, entry.name)).catch(reportError);
   }
 
   function goUp() {
@@ -126,7 +139,7 @@
     if (!wasSelected || keys.toggle || keys.range) {
       pane.selection = select(names, pane.selection, entry.name, keys);
     }
-    beginDrag(event, tab, side, () => selectedSources(pane));
+    beginDrag(event, panel, () => selectedSources(pane));
   }
 
   function click(event: MouseEvent, entry: Entry) {
@@ -278,29 +291,8 @@
   }
 </script>
 
-<section class={side} data-pane={side}>
+<section class={side} data-files={panel.id}>
   <header>
-    <div class="title">
-      <h2><Icon name={side === "local" ? "computer" : "server"} /><span class="ellipsis">{label}</span></h2>
-      {#if side === "remote"}
-        {const followLabel = $derived(t(tab.shellDirectory ? "files.follow" : "files.followUnavailable"))}
-        <button
-          class="icon-button"
-          aria-pressed={tab.follow}
-          aria-label={followLabel}
-          title={followLabel}
-          disabled={!tab.shellDirectory}
-          onclick={() => (tab.follow = !tab.follow)}><Icon name="link" /></button
-        >
-      {/if}
-      <button
-        class="icon-button"
-        aria-label={t("files.newFolder")}
-        title={t("files.newFolder")}
-        disabled={!usable || !pane.listing}
-        onclick={createFolder}><Icon name="folderPlus" /></button
-      >
-    </div>
     <div class="places">
       <button
         class="icon-button"
@@ -350,6 +342,24 @@
           spellcheck="false"
         />
       </form>
+      {#if side === "remote"}
+        {const followLabel = $derived(t(tab.shellDirectory ? "files.follow" : "files.followUnavailable"))}
+        <button
+          class="icon-button"
+          aria-pressed={tab.follow}
+          aria-label={followLabel}
+          title={followLabel}
+          disabled={!tab.shellDirectory}
+          onclick={() => (tab.follow = !tab.follow)}><Icon name="link" /></button
+        >
+      {/if}
+      <button
+        class="icon-button"
+        aria-label={t("files.newFolder")}
+        title={t("files.newFolder")}
+        disabled={!usable || !pane.listing}
+        onclick={createFolder}><Icon name="folderPlus" /></button
+      >
     </div>
   </header>
 
@@ -367,7 +377,7 @@
   <div
     class="list"
     bind:this={list}
-    bind:clientHeight={height}
+    {@attach measure}
     role="listbox"
     tabindex="0"
     aria-label={t("files.list", { name: label })}
@@ -472,6 +482,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
+    height: 100%;
     min-width: 0;
     min-height: 0;
     container-type: inline-size;
@@ -488,29 +499,14 @@
   }
 
   header {
-    display: grid;
-    gap: 4px;
     padding: 5px 6px 6px;
   }
 
-  .title,
   .places {
     display: flex;
     align-items: center;
     gap: 3px;
     min-width: 0;
-  }
-
-  h2 {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex: 1;
-    min-width: 0;
-    padding-left: 6px;
-    color: var(--accent);
-    font-size: 13px;
-    font-weight: 600;
   }
 
   header .input {
@@ -657,7 +653,7 @@
 
   .drop {
     position: absolute;
-    inset: 76px 5px 33px;
+    inset: 46px 5px 33px;
     display: grid;
     place-content: center;
     justify-items: center;

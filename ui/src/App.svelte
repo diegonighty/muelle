@@ -1,8 +1,8 @@
 <script lang="ts">
-  import DialogHost from "./components/DialogHost.svelte";
-  import DragImage from "./components/DragImage.svelte";
+  import AreaView from "./components/AreaView.svelte";
+  import Overlays from "./components/Overlays.svelte";
   import ProfileForm from "./components/ProfileForm.svelte";
-  import SessionView from "./components/SessionView.svelte";
+  import SessionPanels from "./components/SessionPanels.svelte";
   import SettingsView from "./components/SettingsView.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import TitleBar from "./components/TitleBar.svelte";
@@ -12,28 +12,22 @@
   import { reportError } from "./lib/dialogs.svelte";
   import { listenForExternalFiles } from "./lib/drag.svelte";
   import { app } from "./lib/state.svelte";
+  import { views } from "./lib/views.svelte";
+
+  views.start();
 
   let ready = $state(false);
 
   $effect(() => {
     app.start().then(() => (ready = true), reportError);
-    const stop = listenForExternalFiles();
+    const stop = listenForExternalFiles(views.main);
     return () => void stop.then((unlisten) => unlisten());
   });
 
   $effect(() => {
     if (ready) document.documentElement.dataset.theme = app.settings.appearance.theme;
   });
-
-  // The webview's own menu offers actions, such as reloading, that would lose
-  // every session. Text fields and the terminal keep it for copy and paste.
-  function hideBrowserMenu(event: MouseEvent) {
-    const target = event.target as Element;
-    if (!target.closest("input, .xterm")) event.preventDefault();
-  }
 </script>
-
-<svelte:window oncontextmenu={hideBrowserMenu} />
 
 {#if ready}
   <div class="window">
@@ -41,7 +35,8 @@
     <Sidebar />
     <main>
       {#each app.sessions as tab (tab.id)}
-        <SessionView {tab} visible={tab === app.active} />
+        <SessionPanels {tab} />
+        <AreaView area={tab.area} view={views.main} visible={tab === app.active} />
       {/each}
       {#if app.active?.kind === "form"}
         {#key app.active.id}<ProfileForm tab={app.active} />{/key}
@@ -55,10 +50,9 @@
   </div>
 {:else}
   <!-- Whatever goes wrong at the start, the window can be moved and closed. -->
-  <header data-tauri-drag-region><WindowControls /></header>
+  <header data-tauri-drag-region><WindowControls view={views.main} /></header>
 {/if}
-<DragImage />
-<DialogHost />
+<Overlays view={views.main} />
 
 <style>
   .window {

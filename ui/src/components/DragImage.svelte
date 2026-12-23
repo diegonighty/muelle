@@ -6,6 +6,9 @@
   import { tn } from "../lib/i18n.svelte";
   import { ms } from "../lib/motion";
   import type { Source } from "../lib/state.svelte";
+  import type { View } from "../lib/views.svelte";
+
+  let { view }: { view: View } = $props();
 
   const OFFSET = { x: 14, y: 10 };
   const LAND_MS = 160;
@@ -13,17 +16,17 @@
 
   // Follows the pointer closely, with just enough delay to feel like an object.
   const position = new Spring({ x: 0, y: 0 }, { stiffness: 0.42, damping: 0.86 });
-  const visible = $derived(drag.current !== null && !drag.current.external);
+  const visible = $derived(drag.current?.from != null && drag.current.view === view);
   // Kept after the drag, for as long as the image takes to leave.
   let shown = $state.raw<{ from: string; sources: Source[] }>({ from: "local", sources: [] });
   let origin = { x: 0, y: 0 };
 
   $effect(() => {
     const { current } = drag;
-    if (!current || current.external) return;
+    if (!current?.from || current.view !== view) return;
     const target = { x: current.x + OFFSET.x, y: current.y + OFFSET.y };
     if (shown.sources !== current.sources) {
-      shown = { from: current.from, sources: current.sources };
+      shown = { from: current.from.kind, sources: current.sources };
       origin = target;
       void position.set(target, { instant: true });
     } else {

@@ -3,12 +3,14 @@
   import { SearchAddon } from "@xterm/addon-search";
   import { WebglAddon } from "@xterm/addon-webgl";
   import { Terminal } from "@xterm/xterm";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { type TerminalMessage, api } from "../lib/api";
   import { reportError } from "../lib/dialogs.svelte";
   import { t } from "../lib/i18n.svelte";
   import { parseWorkingDirectory } from "../lib/paths";
-  import { type SessionTab, app } from "../lib/state.svelte";
+  import { isShown } from "../lib/dock.svelte";
+  import type { Panel } from "../lib/panels.svelte";
+  import { app } from "../lib/state.svelte";
   import { terminalTheme } from "../lib/themes";
   import Icon from "./Icon.svelte";
 
@@ -16,7 +18,11 @@
   /** Acknowledge drawn output in batches of this share of the flow window. */
   const ACKNOWLEDGE_SHARE = 1 / 8;
 
-  let { tab, visible }: { tab: SessionTab; visible: boolean } = $props();
+  let { panel }: { panel: Panel } = $props();
+  const tab = $derived(panel.tab);
+  const visible = $derived(isShown(panel));
+  /** Among the terminals of other servers in a tab, its own gets the keyboard. */
+  const eager = $derived(visible && (tab === app.active || panel.window !== window));
   let host = $state<HTMLElement>();
   let searchInput = $state<HTMLInputElement>();
   let searching = $state(false);
@@ -63,16 +69,22 @@
       tab.shellDirectory = parseWorkingDirectory(report) ?? tab.shellDirectory;
       return true;
     });
-    const observer = new ResizeObserver(() => {
+    terminal = created;
+    return () => created.dispose();
+  }
+
+  // After moving to another window, the terminal has to draw with that one.
+  $effect(() => {
+    const page = panel.window as Window & typeof globalThis;
+    if (!host) return;
+    const element = host;
+    untrack(() => terminal?.open(element));
+    const observer = new page.ResizeObserver(() => {
       if (element.offsetParent) fit.fit();
     });
     observer.observe(element);
-    terminal = created;
-    return () => {
-      observer.disconnect();
-      created.dispose();
-    };
-  }
+    return () => observer.disconnect();
+  });
 
   // Start a shell for each new session, keeping the text of the previous one.
   $effect(() => {
@@ -96,17 +108,19 @@
     };
     try {
       await api.openTerminal(session, target.cols, target.rows, receive);
-      if (visible) target.focus();
+      if (eager) target.focus();
     } catch (error) {
       reportError(error);
     }
   }
 
   $effect(() => {
+    void panel.window;
     if (!visible) return;
+    const focus = eager;
     untrack(() => {
       if (host?.offsetParent) fit.fit();
-      terminal?.focus();
+      if (focus) terminal?.focus();
     });
   });
 
@@ -128,7 +142,8 @@
     if (key === "v") return false; // Let the webview paste.
     if (key === "c" && terminal?.hasSelection()) {
       event.preventDefault();
-      navigator.clipboard.writeText(terminal.getSelection()).catch(reportError);
+      // Only the window in use may write to it.
+      panel.window.navigator.clipboard.writeText(terminal.getSelection()).catch(reportError);
       terminal.clearSelection();
       return false;
     }
@@ -142,7 +157,7 @@
 
   function openSearch() {
     searching = true;
-    requestAnimationFrame(() => searchInput?.select());
+    void tick().then(() => searchInput?.select());
   }
 
   function closeSearch() {
