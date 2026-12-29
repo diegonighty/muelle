@@ -11,7 +11,7 @@ rust-version.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 dirs = "7.0.0"
 humantime = "2.4.0"
 muelle-core.workspace = true
